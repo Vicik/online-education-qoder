@@ -4352,6 +4352,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/dashboard/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 工作台近 15 天趋势 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description data: DashboardTrends */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Envelope"];
+                    };
+                };
+                401: components["responses"]["Err401"];
+                403: components["responses"]["Err403"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -5140,6 +5178,21 @@ export interface components {
             revenueCents?: number;
             ongoingGrouponCount?: number;
             ongoingFlashSaleCount?: number;
+        };
+        /** @description data 结构：工作台单日趋势（Asia/Shanghai 自然日） */
+        DashboardTrendPoint: {
+            /** @description YYYY-MM-DD（Asia/Shanghai） */
+            date?: string;
+            /** @description 当日新增普通用户数 */
+            newUsers?: number;
+            /** @description 当日新增且已支付的订单数 */
+            paidOrderCount?: number;
+            /** @description 当日新增且已支付订单实付额（分） */
+            paidAmountCents?: number;
+        };
+        /** @description data 结构：工作台近 15 天趋势（日期升序，缺失日补 0） */
+        DashboardTrends: {
+            days?: components["schemas"]["DashboardTrendPoint"][];
         };
     };
     responses: {

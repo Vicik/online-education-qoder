@@ -11,6 +11,10 @@ function manualChunks(id: string): string | undefined {
   if (id.includes('@tiptap') || id.includes('prosemirror') || id.includes('dompurify')) {
     return 'editor';
   }
+  // ECharts 及渲染引擎：仅管理端工作台趋势图使用
+  if (id.includes('echarts') || id.includes('zrender')) {
+    return 'charts';
+  }
   // AntD 及其 rc-* 组件
   if (id.includes('antd') || id.includes('@ant-design') || id.includes('rc-')) {
     return 'antd';

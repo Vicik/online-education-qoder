@@ -4,6 +4,7 @@ import { getDashboardStats } from '@/api/admin/dashboard';
 import { queryKeys } from '@/api/query-keys';
 import type { DashboardStats } from '@/api/types';
 import { PageHeader } from '@/components/common/PageHeader';
+import DashboardTrends from './DashboardTrends';
 
 // 统计卡片定义：money 表示分转元展示
 const STAT_CARDS: Array<{
@@ -66,6 +67,7 @@ export default function DashboardPage() {
           </Col>
         ))}
       </Row>
+      <DashboardTrends />
     </div>
   );
 }

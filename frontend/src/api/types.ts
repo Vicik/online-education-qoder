@@ -204,4 +204,10 @@ export type BlockedWordStatus = NonNullable<AdminBlockedWord['status']>;
 // 管理端工作台统计：服务端保证八项均返回
 export type DashboardStats = Required<Schemas['DashboardStats']>;
 
+// 管理端工作台单日趋势：服务端保证四项均返回，date 为上海自然日
+export type DashboardTrendPoint = Required<Schemas['DashboardTrendPoint']>;
+
+// 管理端工作台近 15 天趋势：服务端保证 days 及其元素字段齐全
+export type DashboardTrends = { days: DashboardTrendPoint[] };
+
 

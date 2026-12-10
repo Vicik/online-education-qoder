@@ -72,4 +72,6 @@ export const queryKeys = {
   adminExam: (id: number) => ['admin', 'exams', 'detail', id] as const,
   adminBlockedWords: (params: string) => ['admin', 'blocked-words', params] as const,
   dashboardStats: ['admin', 'dashboard', 'stats'] as const,
+  // 管理端工作台近 15 天趋势
+  dashboardTrends: ['admin', 'dashboard', 'trends'] as const,
 };
