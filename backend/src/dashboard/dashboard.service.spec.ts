@@ -9,6 +9,7 @@ function setup() {
     order: { count: jest.fn(), aggregate: jest.fn() },
     grouponActivity: { count: jest.fn() },
     flashSaleActivity: { count: jest.fn() },
+    $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
   // 数组形式的 $transaction：按顺序执行并返回结果
@@ -82,5 +83,64 @@ describe('DashboardService.stats', () => {
     await expect(service.stats()).resolves.toMatchObject({
       revenueCents: 0,
     });
+  });
+});
+
+describe('DashboardService.trends', () => {
+  it('返回上海时区连续 15 天并补齐缺失日期', async () => {
+    const { prisma, service } = setup();
+    prisma.$queryRaw
+      .mockResolvedValueOnce([
+        { date: '2026-12-10', newUsers: 2 },
+        { date: '2026-11-27', newUsers: 1 },
+      ])
+      .mockResolvedValueOnce([
+        { date: '2026-12-10', paidOrderCount: 3, paidAmountCents: 12345 },
+      ]);
+
+    const result = await service.trends(new Date('2026-12-10T02:00:00Z'));
+
+    expect(result.days).toHaveLength(15);
+    expect(result.days[0]).toEqual({
+      date: '2026-11-26',
+      newUsers: 0,
+      paidOrderCount: 0,
+      paidAmountCents: 0,
+    });
+    expect(result.days[1]).toMatchObject({ date: '2026-11-27', newUsers: 1 });
+    expect(result.days[14]).toEqual({
+      date: '2026-12-10',
+      newUsers: 2,
+      paidOrderCount: 3,
+      paidAmountCents: 12345,
+    });
+
+    // 上海日界转 UTC：窗口为 11-26 00:00 至 12-11 00:00
+    const calls = prisma.$queryRaw.mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[0][1]).toEqual(new Date('2026-11-25T16:00:00.000Z'));
+    expect(calls[0][2]).toEqual(new Date('2026-12-10T16:00:00.000Z'));
+  });
+
+  it('跨月跨年窗口日期连续', async () => {
+    const { prisma, service } = setup();
+    prisma.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const result = await service.trends(new Date('2026-01-05T00:30:00Z'));
+
+    expect(result.days).toHaveLength(15);
+    expect(result.days[0].date).toBe('2025-12-22');
+    expect(result.days[14].date).toBe('2026-01-05');
+    expect(new Set(result.days.map((day) => day.date)).size).toBe(15);
+  });
+
+  it('UTC 16:00 后按上海时间进入新的一天', async () => {
+    const { prisma, service } = setup();
+    prisma.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+
+    const result = await service.trends(new Date('2026-12-10T16:00:00Z'));
+
+    expect(result.days[0].date).toBe('2026-11-27');
+    expect(result.days[14].date).toBe('2026-12-11');
   });
 });

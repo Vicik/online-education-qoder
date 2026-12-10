@@ -828,6 +828,21 @@ components:
         revenueCents: { type: integer }
         ongoingGrouponCount: { type: integer }
         ongoingFlashSaleCount: { type: integer }
+    DashboardTrendPoint:
+      type: object
+      description: data 结构：工作台单日趋势（Asia/Shanghai 自然日）
+      properties:
+        date: { type: string, description: 'YYYY-MM-DD（Asia/Shanghai）' }
+        newUsers: { type: integer, description: 当日新增普通用户数 }
+        paidOrderCount: { type: integer, description: 当日新增且已支付的订单数 }
+        paidAmountCents: { type: integer, description: 当日新增且已支付订单实付额（分） }
+    DashboardTrends:
+      type: object
+      description: 'data 结构：工作台近 15 天趋势（日期升序，缺失日补 0）'
+      properties:
+        days:
+          type: array
+          items: { $ref: '#/components/schemas/DashboardTrendPoint' }
 
 paths:
   /auth/register:
@@ -2651,6 +2666,19 @@ paths:
       responses:
         '200':
           description: 'data: DashboardStats'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '401': { $ref: '#/components/responses/Err401' }
+        '403': { $ref: '#/components/responses/Err403' }
+
+  /admin/dashboard/trends:
+    get:
+      tags: [admin-dashboard]
+      summary: 工作台近 15 天趋势
+      responses:
+        '200':
+          description: 'data: DashboardTrends'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Envelope' }

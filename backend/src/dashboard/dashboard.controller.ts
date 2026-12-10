@@ -14,4 +14,10 @@ export class DashboardController {
   stats() {
     return this.dashboard.stats();
   }
+
+  // 近 15 天新增用户与已支付订单趋势
+  @Get('trends')
+  trends() {
+    return this.dashboard.trends();
+  }
 }

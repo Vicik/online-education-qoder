@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { sessionMiddleware } from '../../src/auth/session.middleware';
 import { loadConfig } from '../../src/config/configuration';
+import { toShanghaiISO } from '../../src/common/utils/time.util';
 import { TrimmingValidationPipe } from '../../src/common/validation/trimming-validation.pipe';
 import { RedisService } from '../../src/redis/redis.service';
 import { DEMO_ADMIN } from '../../prisma/seed-data';
@@ -87,6 +88,52 @@ describe('工作台统计（CI 集成，基于种子）', () => {
     );
   });
 
+  it('管理员获取近 15 天趋势且当日数据与数据库一致', async () => {
+    const agent = await adminAgent();
+
+    const res = await agent.get('/api/v1/admin/dashboard/trends').expect(200);
+    // 15 个连续自然日，末项为上海今天
+    const days = res.body.data.days;
+    expect(days).toHaveLength(15);
+    for (let i = 1; i < days.length; i += 1) {
+      const prev = new Date(`${days[i - 1].date}T00:00:00Z`).getTime();
+      const curr = new Date(`${days[i].date}T00:00:00Z`).getTime();
+      expect(curr - prev).toBe(24 * 60 * 60 * 1000);
+    }
+    const today = toShanghaiISO(new Date()).slice(0, 10);
+    expect(days[14].date).toBe(today);
+    // 字段均为非负整数
+    for (const day of days) {
+      expect(day.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      for (const key of [
+        'newUsers',
+        'paidOrderCount',
+        'paidAmountCents',
+      ] as const) {
+        expect(Number.isInteger(day[key])).toBe(true);
+        expect(day[key]).toBeGreaterThanOrEqual(0);
+      }
+    }
+    // 当日口径与数据库直查一致（上海日界）
+    const start = new Date(`${today}T00:00:00+08:00`);
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+    expect(days[14].newUsers).toBe(
+      await prisma.user.count({
+        where: { role: 'user', createdAt: { gte: start, lt: end } },
+      }),
+    );
+    expect(days[14].paidOrderCount).toBe(
+      await prisma.order.count({
+        where: { status: 'paid', createdAt: { gte: start, lt: end } },
+      }),
+    );
+    const revenue = await prisma.order.aggregate({
+      _sum: { paidCents: true },
+      where: { status: 'paid', createdAt: { gte: start, lt: end } },
+    });
+    expect(days[14].paidAmountCents).toBe(revenue._sum.paidCents ?? 0);
+  });
+
   it('普通用户访问 403（code=2002）', async () => {
     // 唯一邮箱：避免演示账号数据漂移影响
     const email = `dashboard-${Date.now()}@test.com`;
@@ -108,5 +155,10 @@ describe('工作台统计（CI 集成，基于种子）', () => {
 
     const res = await agent.get('/api/v1/admin/dashboard/stats').expect(403);
     expect(res.body.code).toBe(2002);
+
+    const trendsRes = await agent
+      .get('/api/v1/admin/dashboard/trends')
+      .expect(403);
+    expect(trendsRes.body.code).toBe(2002);
   });
 });
