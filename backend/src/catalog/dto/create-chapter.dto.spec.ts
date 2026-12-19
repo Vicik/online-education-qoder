@@ -33,7 +33,9 @@ describe('CreateChapterDto', () => {
       validate(build({ content: undefined })),
     ).resolves.not.toHaveLength(0);
     await expect(validate(build({ content: '' }))).resolves.not.toHaveLength(0);
-    await expect(validate(build({ content: null }))).resolves.not.toHaveLength(0);
+    await expect(validate(build({ content: null }))).resolves.not.toHaveLength(
+      0,
+    );
   });
 
   it('内容类型非法被拒', async () => {
@@ -48,6 +50,8 @@ describe('CreateChapterDto', () => {
   });
 
   it('isFree 非布尔值被拒', async () => {
-    await expect(validate(build({ isFree: 'yes' }))).resolves.not.toHaveLength(0);
+    await expect(validate(build({ isFree: 'yes' }))).resolves.not.toHaveLength(
+      0,
+    );
   });
 });

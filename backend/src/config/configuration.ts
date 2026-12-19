@@ -42,12 +42,12 @@ export function loadConfig(): AppConfig {
   // 会话密钥：同时作为媒体签名密钥的默认值
   const sessionSecret = process.env.SESSION_SECRET!;
   // 上传根目录：默认进程工作目录下的 uploadFiles
-  const uploadDir = process.env.UPLOAD_DIR || resolve(process.cwd(), 'uploadFiles');
+  const uploadDir =
+    process.env.UPLOAD_DIR || resolve(process.cwd(), 'uploadFiles');
   // 公开源：去掉末尾斜杠，避免拼出双斜杠 URL
-  const publicBaseUrl = (process.env.PUBLIC_BASE_URL || 'http://localhost:3000').replace(
-    /\/+$/,
-    '',
-  );
+  const publicBaseUrl = (
+    process.env.PUBLIC_BASE_URL || 'http://localhost:3000'
+  ).replace(/\/+$/, '');
 
   // 返回配置对象
   return {

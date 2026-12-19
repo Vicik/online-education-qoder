@@ -80,7 +80,10 @@ export class LearningService {
     }
     // 开放条件：已发布免费课程，或用户已购付费课程
     const freeOpen = course.status === 'published' && course.saleCents === 0;
-    if (!freeOpen && !(await this.courseService.hasPaidAccess(userId, courseId))) {
+    if (
+      !freeOpen &&
+      !(await this.courseService.hasPaidAccess(userId, courseId))
+    ) {
       throw new BizException(ErrorCode.NOT_PURCHASED, '请先购买课程', 403);
     }
     // 幂等写入课程访问：重复进入只刷新时间

@@ -13,7 +13,10 @@ function setup() {
       findMany: jest.fn(),
     },
     // 课程访问：免费课程进入学习页的 0% 记录
-    courseVisit: { upsert: jest.fn(), groupBy: jest.fn().mockResolvedValue([]) },
+    courseVisit: {
+      upsert: jest.fn(),
+      groupBy: jest.fn().mockResolvedValue([]),
+    },
     course: { findUnique: jest.fn(), findMany: jest.fn() },
     // 已购课程聚合：默认无已支付订单
     order: { groupBy: jest.fn().mockResolvedValue([]) },
@@ -362,7 +365,11 @@ describe('LearningService.getStudyRecords', () => {
       { courseId: 3, _max: { visitedAt: enteredAt } },
     ]);
     prisma.learningRecord.groupBy.mockResolvedValue([
-      { courseId: 3, _max: { visitedAt: chapterVisitedAt }, _count: { _all: 1 } },
+      {
+        courseId: 3,
+        _max: { visitedAt: chapterVisitedAt },
+        _count: { _all: 1 },
+      },
     ]);
     prisma.course.findMany.mockResolvedValue([
       { id: 3, name: '免费的HTML', type: 'video' },

@@ -36,14 +36,20 @@ describe('UpdateCourseDto', () => {
   });
 
   it('讲师为 null 或空串被拒', async () => {
-    await expect(validate(build({ instructor: null }))).resolves.not.toHaveLength(
+    await expect(
+      validate(build({ instructor: null })),
+    ).resolves.not.toHaveLength(0);
+    await expect(validate(build({ instructor: '' }))).resolves.not.toHaveLength(
       0,
     );
-    await expect(validate(build({ instructor: '' }))).resolves.not.toHaveLength(0);
   });
 
   it('封面为 null 或空串被拒', async () => {
-    await expect(validate(build({ coverUrl: null }))).resolves.not.toHaveLength(0);
-    await expect(validate(build({ coverUrl: '' }))).resolves.not.toHaveLength(0);
+    await expect(validate(build({ coverUrl: null }))).resolves.not.toHaveLength(
+      0,
+    );
+    await expect(validate(build({ coverUrl: '' }))).resolves.not.toHaveLength(
+      0,
+    );
   });
 });

@@ -137,7 +137,13 @@ describe('CourseService.getDetail', () => {
         '<p>详情</p><img data-key="zhixu/2026/11/detail.png" src="zhixu/2026/11/detail.png" />',
     });
     prisma.chapter.findMany.mockResolvedValue([
-      { id: 1, title: '第一章', contentType: 'video', sortOrder: 1, isFree: false },
+      {
+        id: 1,
+        title: '第一章',
+        contentType: 'video',
+        sortOrder: 1,
+        isFree: false,
+      },
     ]);
     prisma.grouponActivity.findFirst.mockResolvedValue({
       id: 1,
@@ -218,7 +224,10 @@ describe('CourseService.getDetail', () => {
 
   it('管理端详情返回章节正文 key，用户端不返回', async () => {
     const { prisma, service } = setup();
-    prisma.course.findFirst.mockResolvedValue({ ...courseRow, detailRich: null });
+    prisma.course.findFirst.mockResolvedValue({
+      ...courseRow,
+      detailRich: null,
+    });
     prisma.chapter.findMany.mockResolvedValue([
       {
         id: 1,
@@ -264,10 +273,25 @@ describe('CourseService.getDetail', () => {
 
   it('已购用户详情返回章节已学标记，游客不返回', async () => {
     const { prisma, service } = setup();
-    prisma.course.findFirst.mockResolvedValue({ ...courseRow, detailRich: null });
+    prisma.course.findFirst.mockResolvedValue({
+      ...courseRow,
+      detailRich: null,
+    });
     prisma.chapter.findMany.mockResolvedValue([
-      { id: 1, title: '第一章', contentType: 'video', sortOrder: 1, isFree: false },
-      { id: 2, title: '第二章', contentType: 'video', sortOrder: 2, isFree: false },
+      {
+        id: 1,
+        title: '第一章',
+        contentType: 'video',
+        sortOrder: 1,
+        isFree: false,
+      },
+      {
+        id: 2,
+        title: '第二章',
+        contentType: 'video',
+        sortOrder: 2,
+        isFree: false,
+      },
     ]);
     prisma.grouponActivity.findFirst.mockResolvedValue(null);
     prisma.flashSaleActivity.findFirst.mockResolvedValue(null);
@@ -309,10 +333,25 @@ describe('CourseService.getDetail', () => {
 
   it('登录未购用户也返回已学标记', async () => {
     const { prisma, service } = setup();
-    prisma.course.findFirst.mockResolvedValue({ ...courseRow, detailRich: null });
+    prisma.course.findFirst.mockResolvedValue({
+      ...courseRow,
+      detailRich: null,
+    });
     prisma.chapter.findMany.mockResolvedValue([
-      { id: 1, title: '第一章', contentType: 'video', sortOrder: 1, isFree: false },
-      { id: 2, title: '第二章', contentType: 'video', sortOrder: 2, isFree: true },
+      {
+        id: 1,
+        title: '第一章',
+        contentType: 'video',
+        sortOrder: 1,
+        isFree: false,
+      },
+      {
+        id: 2,
+        title: '第二章',
+        contentType: 'video',
+        sortOrder: 2,
+        isFree: true,
+      },
     ]);
     prisma.grouponActivity.findFirst.mockResolvedValue(null);
     prisma.flashSaleActivity.findFirst.mockResolvedValue(null);
@@ -325,7 +364,11 @@ describe('CourseService.getDetail', () => {
       where: { userId: 9, courseId: 1 },
       select: { chapterId: true },
     });
-    expect(detail.chapters[1]).toMatchObject({ id: 2, visited: true, isFree: true });
+    expect(detail.chapters[1]).toMatchObject({
+      id: 2,
+      visited: true,
+      isFree: true,
+    });
   });
 
   it('免费课程不查询可领券并返回空数组', async () => {
@@ -336,7 +379,13 @@ describe('CourseService.getDetail', () => {
       detailRich: null,
     });
     prisma.chapter.findMany.mockResolvedValue([
-      { id: 1, title: '第一章', contentType: 'video', sortOrder: 1, isFree: false },
+      {
+        id: 1,
+        title: '第一章',
+        contentType: 'video',
+        sortOrder: 1,
+        isFree: false,
+      },
     ]);
     prisma.grouponActivity.findFirst.mockResolvedValue(null);
     prisma.flashSaleActivity.findFirst.mockResolvedValue(null);
@@ -392,14 +441,21 @@ describe('CourseService.resolveChapterAccess', () => {
     sortOrder: 1,
     isFree: true,
   };
-  const PAID_CHAPTER = { ...FREE_CHAPTER, id: 2, title: '第二章', isFree: false };
+  const PAID_CHAPTER = {
+    ...FREE_CHAPTER,
+    id: 2,
+    title: '第二章',
+    isFree: false,
+  };
 
   it('课程不存在抛 3001/404', async () => {
     const { prisma, service } = setup();
     prisma.course.findUnique.mockResolvedValue(null);
     prisma.chapter.findFirst.mockResolvedValue(null);
 
-    await expect(service.resolveChapterAccess(null, 99, 1)).rejects.toMatchObject({
+    await expect(
+      service.resolveChapterAccess(null, 99, 1),
+    ).rejects.toMatchObject({
       bizCode: 3001,
       status: 404,
     });
@@ -432,7 +488,9 @@ describe('CourseService.resolveChapterAccess', () => {
     prisma.course.findUnique.mockResolvedValue(PAID_COURSE);
     prisma.chapter.findFirst.mockResolvedValue(PAID_CHAPTER);
 
-    await expect(service.resolveChapterAccess(null, 1, 2)).rejects.toMatchObject({
+    await expect(
+      service.resolveChapterAccess(null, 1, 2),
+    ).rejects.toMatchObject({
       bizCode: 2001,
       status: 401,
       message: '请先登录',
@@ -484,7 +542,9 @@ describe('CourseService.resolveChapterAccess', () => {
     prisma.course.findUnique.mockResolvedValue(FREE_COURSE);
     prisma.chapter.findFirst.mockResolvedValue(null);
 
-    await expect(service.resolveChapterAccess(null, 1, 99)).rejects.toMatchObject({
+    await expect(
+      service.resolveChapterAccess(null, 1, 99),
+    ).rejects.toMatchObject({
       bizCode: 3001,
       status: 404,
     });
@@ -498,7 +558,9 @@ describe('CourseService.resolveChapterAccess', () => {
     });
     prisma.chapter.findFirst.mockResolvedValue(FREE_CHAPTER);
 
-    await expect(service.resolveChapterAccess(null, 1, 1)).rejects.toMatchObject({
+    await expect(
+      service.resolveChapterAccess(null, 1, 1),
+    ).rejects.toMatchObject({
       bizCode: 2001,
       status: 401,
     });

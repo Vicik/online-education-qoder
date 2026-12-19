@@ -144,7 +144,9 @@ export class DashboardService {
     ]);
 
     // 日期 → 当日新增用户数
-    const usersByDate = new Map(userRows.map((row) => [row.date, row.newUsers]));
+    const usersByDate = new Map(
+      userRows.map((row) => [row.date, row.newUsers]),
+    );
     // 日期 → 当日已支付订单聚合
     const ordersByDate = new Map(orderRows.map((row) => [row.date, row]));
 

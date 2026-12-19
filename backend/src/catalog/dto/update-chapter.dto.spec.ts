@@ -28,7 +28,9 @@ describe('UpdateChapterDto', () => {
   });
 
   it('正文为 null 或空串被拒', async () => {
-    await expect(validate(build({ content: null }))).resolves.not.toHaveLength(0);
+    await expect(validate(build({ content: null }))).resolves.not.toHaveLength(
+      0,
+    );
     await expect(validate(build({ content: '' }))).resolves.not.toHaveLength(0);
   });
 

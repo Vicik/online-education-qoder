@@ -52,6 +52,8 @@ describe('CreateCourseDto', () => {
   });
 
   it('封面为空串被拒', async () => {
-    await expect(validate(build({ coverUrl: '' }))).resolves.not.toHaveLength(0);
+    await expect(validate(build({ coverUrl: '' }))).resolves.not.toHaveLength(
+      0,
+    );
   });
 });

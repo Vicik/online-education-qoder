@@ -259,7 +259,9 @@ export class CourseService {
       // 章节目录：用户端仅名称与类型；管理端附带正文 key 供编辑回填
       this.prisma.chapter.findMany({
         where: { courseId },
-        select: includeUnpublished ? CHAPTER_ADMIN_SELECT : CHAPTER_BRIEF_SELECT,
+        select: includeUnpublished
+          ? CHAPTER_ADMIN_SELECT
+          : CHAPTER_BRIEF_SELECT,
         orderBy: { sortOrder: 'asc' },
       }),
       // 进行中的拼团活动
