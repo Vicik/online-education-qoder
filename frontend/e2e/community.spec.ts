@@ -8,7 +8,8 @@ test('发帖、评论、回复并删除帖子', async ({ page }) => {
   const content = `E2E 学习心得 ${uniqueSuffix()}`;
 
   await page.goto('/community/new');
-  await page.locator('.ProseMirror').fill(content);
+  // 发帖页正文现已使用普通 TextArea，按 placeholder 定位而非旧的 TipTap 编辑器
+  await page.getByPlaceholder('请填写帖子内容').fill(content);
   await page.getByRole('button', { name: '发布' }).click();
 
   await expect(page).toHaveURL(/\/community\/\d+$/);
