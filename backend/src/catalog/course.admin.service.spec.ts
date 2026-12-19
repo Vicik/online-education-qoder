@@ -358,7 +358,10 @@ describe('CourseAdminService.update（§3.3 状态矩阵）', () => {
     const { prisma, service } = setup();
     prisma.course.findUnique.mockResolvedValue(DRAFT);
     prisma.course.updateMany.mockResolvedValue({ count: 1 });
-    prisma.course.findUniqueOrThrow.mockResolvedValue({ ...DRAFT, saleCents: 0 });
+    prisma.course.findUniqueOrThrow.mockResolvedValue({
+      ...DRAFT,
+      saleCents: 0,
+    });
 
     await expect(
       service.update(1, { version: 3, originalCents: 19900, saleCents: 0 }),
@@ -506,7 +509,10 @@ describe('CourseAdminService.publish / unpublish', () => {
 describe('CourseAdminService.recommend / unrecommend', () => {
   it('recommend 标记推荐位并写审计', async () => {
     const { prisma, audit, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isRecommended: false });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isRecommended: false,
+    });
     prisma.course.updateMany.mockResolvedValue({ count: 1 });
     prisma.course.findUniqueOrThrow.mockResolvedValue({
       ...PUBLISHED,
@@ -528,7 +534,10 @@ describe('CourseAdminService.recommend / unrecommend', () => {
 
   it('recommend 已推荐返回 422，课程不存在返回 404', async () => {
     const { prisma, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isRecommended: true });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isRecommended: true,
+    });
     await expect(service.recommend(1)).rejects.toMatchObject({ status: 422 });
 
     prisma.course.findUnique.mockResolvedValue(null);
@@ -537,7 +546,10 @@ describe('CourseAdminService.recommend / unrecommend', () => {
 
   it('unrecommend 取消推荐并写审计', async () => {
     const { prisma, audit, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isRecommended: true });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isRecommended: true,
+    });
     prisma.course.updateMany.mockResolvedValue({ count: 1 });
     prisma.course.findUniqueOrThrow.mockResolvedValue({
       ...PUBLISHED,
@@ -559,21 +571,33 @@ describe('CourseAdminService.recommend / unrecommend', () => {
 
   it('unrecommend 未推荐返回 422，条件更新失败视为冲突 409', async () => {
     const { prisma, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isRecommended: false });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isRecommended: false,
+    });
     await expect(service.unrecommend(1)).rejects.toMatchObject({ status: 422 });
 
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isRecommended: true });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isRecommended: true,
+    });
     prisma.course.updateMany.mockResolvedValue({ count: 0 });
     await expect(service.unrecommend(1)).rejects.toMatchObject({ status: 409 });
   });
 
   it('recommend / unrecommend 仅已发布课程可执行', async () => {
     const { prisma, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...DRAFT, isRecommended: false });
+    prisma.course.findUnique.mockResolvedValue({
+      ...DRAFT,
+      isRecommended: false,
+    });
     await expect(service.recommend(1)).rejects.toMatchObject({ status: 422 });
     expect(prisma.course.updateMany).not.toHaveBeenCalled();
 
-    prisma.course.findUnique.mockResolvedValue({ ...DRAFT, isRecommended: true });
+    prisma.course.findUnique.mockResolvedValue({
+      ...DRAFT,
+      isRecommended: true,
+    });
     await expect(service.unrecommend(1)).rejects.toMatchObject({ status: 422 });
     expect(prisma.course.updateMany).not.toHaveBeenCalled();
   });
@@ -582,7 +606,10 @@ describe('CourseAdminService.recommend / unrecommend', () => {
 describe('CourseAdminService.promote / unpromote / reorderPromotion', () => {
   it('promote 追加到宣传位末尾并写审计', async () => {
     const { prisma, audit, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isPromoted: false });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isPromoted: false,
+    });
     prisma.course.findMany.mockResolvedValue([
       { promotionOrder: 1 },
       { promotionOrder: 3 },
@@ -618,7 +645,10 @@ describe('CourseAdminService.promote / unpromote / reorderPromotion', () => {
 
   it('promote 无宣传课程时序号为 1', async () => {
     const { prisma, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isPromoted: false });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isPromoted: false,
+    });
     prisma.course.findMany.mockResolvedValue([]);
     prisma.course.updateMany.mockResolvedValue({ count: 1 });
     prisma.course.findUniqueOrThrow.mockResolvedValue({
@@ -637,10 +667,15 @@ describe('CourseAdminService.promote / unpromote / reorderPromotion', () => {
 
   it('promote 宣传位满 5 个返回 422 且不更新', async () => {
     const { prisma, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isPromoted: false });
-    prisma.course.findMany.mockResolvedValue([1, 2, 3, 4, 5].map((order) => ({
-      promotionOrder: order,
-    })));
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isPromoted: false,
+    });
+    prisma.course.findMany.mockResolvedValue(
+      [1, 2, 3, 4, 5].map((order) => ({
+        promotionOrder: order,
+      })),
+    );
 
     await expect(service.promote(1)).rejects.toMatchObject({
       status: 422,
@@ -651,7 +686,10 @@ describe('CourseAdminService.promote / unpromote / reorderPromotion', () => {
 
   it('promote 已宣传返回 422、草稿返回 422、不存在返回 404', async () => {
     const { prisma, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isPromoted: true });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isPromoted: true,
+    });
     await expect(service.promote(1)).rejects.toMatchObject({ status: 422 });
 
     prisma.course.findUnique.mockResolvedValue({ ...DRAFT, isPromoted: false });
@@ -664,7 +702,10 @@ describe('CourseAdminService.promote / unpromote / reorderPromotion', () => {
 
   it('promote 条件更新失败视为冲突 409', async () => {
     const { prisma, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isPromoted: false });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isPromoted: false,
+    });
     prisma.course.findMany.mockResolvedValue([]);
     prisma.course.updateMany.mockResolvedValue({ count: 0 });
 
@@ -694,13 +735,19 @@ describe('CourseAdminService.promote / unpromote / reorderPromotion', () => {
 
   it('unpromote 未宣传返回 422、非已发布返回 422、条件更新失败 409', async () => {
     const { prisma, service } = setup();
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isPromoted: false });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isPromoted: false,
+    });
     await expect(service.unpromote(1)).rejects.toMatchObject({ status: 422 });
 
     prisma.course.findUnique.mockResolvedValue({ ...DRAFT, isPromoted: true });
     await expect(service.unpromote(1)).rejects.toMatchObject({ status: 422 });
 
-    prisma.course.findUnique.mockResolvedValue({ ...PUBLISHED, isPromoted: true });
+    prisma.course.findUnique.mockResolvedValue({
+      ...PUBLISHED,
+      isPromoted: true,
+    });
     prisma.course.updateMany.mockResolvedValue({ count: 0 });
     await expect(service.unpromote(1)).rejects.toMatchObject({ status: 409 });
   });
@@ -741,17 +788,27 @@ describe('CourseAdminService.promote / unpromote / reorderPromotion', () => {
     const { prisma, service } = setup();
     prisma.course.findMany.mockResolvedValue([{ id: 2 }]);
 
-    await expect(service.reorderPromotion([1])).rejects.toMatchObject({ status: 422 });
-    await expect(service.reorderPromotion([1, 2])).rejects.toMatchObject({ status: 422 });
+    await expect(service.reorderPromotion([1])).rejects.toMatchObject({
+      status: 422,
+    });
+    await expect(service.reorderPromotion([1, 2])).rejects.toMatchObject({
+      status: 422,
+    });
     expect(prisma.course.updateMany).not.toHaveBeenCalled();
   });
 
   it('reorderPromotion 空数组、非整数与重复 id 返回 422', async () => {
     const { service, prisma } = setup();
 
-    await expect(service.reorderPromotion([])).rejects.toMatchObject({ status: 422 });
-    await expect(service.reorderPromotion([1.5])).rejects.toMatchObject({ status: 422 });
-    await expect(service.reorderPromotion([1, 1])).rejects.toMatchObject({ status: 422 });
+    await expect(service.reorderPromotion([])).rejects.toMatchObject({
+      status: 422,
+    });
+    await expect(service.reorderPromotion([1.5])).rejects.toMatchObject({
+      status: 422,
+    });
+    await expect(service.reorderPromotion([1, 1])).rejects.toMatchObject({
+      status: 422,
+    });
     expect(prisma.course.findMany).not.toHaveBeenCalled();
   });
 });

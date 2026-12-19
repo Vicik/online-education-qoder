@@ -103,7 +103,9 @@ describe('ChapterAdminService.addChapter', () => {
     const { prisma, service } = setup();
     prisma.course.findUnique.mockResolvedValue(VIDEO_DRAFT);
     prisma.chapter.aggregate.mockResolvedValue({ _max: { sortOrder: 0 } });
-    prisma.chapter.create.mockImplementation(({ data }) => Promise.resolve(data));
+    prisma.chapter.create.mockImplementation(({ data }) =>
+      Promise.resolve(data),
+    );
 
     const created = await service.addChapter(1, {
       title: '试看章节',
@@ -246,7 +248,13 @@ describe('ChapterAdminService.deleteChapter', () => {
     });
     prisma.chapter.findFirst.mockResolvedValue({ id: 2 });
     prisma.chapter.findMany.mockResolvedValue([
-      { id: 1, title: '第一章', contentType: 'video', sortOrder: 1, isFree: true },
+      {
+        id: 1,
+        title: '第一章',
+        contentType: 'video',
+        sortOrder: 1,
+        isFree: true,
+      },
     ]);
     prisma.chapter.updateMany.mockResolvedValue({ count: 1 });
 
