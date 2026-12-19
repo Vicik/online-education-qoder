@@ -15,16 +15,17 @@ test('发帖、评论、回复并删除帖子', async ({ page }) => {
   await expect(page).toHaveURL(/\/community\/\d+$/);
   await expect(page.getByText(content)).toBeVisible();
 
-  // 一级评论
-  await page.getByPlaceholder('写下你的评论').fill('E2E 评论');
-  await page.getByRole('button', { name: '发表评论' }).click();
+  // 一级评论（详情页评论框 placeholder 为「说两句吧~」，提交按钮文案为「回复」）
+  await page.getByPlaceholder('说两句吧~').fill('E2E 评论');
+  await page.locator('.post-detail-comments .comment-form-submit').click();
   await expect(page.getByText('E2E 评论')).toBeVisible();
 
-  // 回复一级评论：第二个「发表评论」按钮属于回复表单
-  await page.getByRole('button', { name: /^回\s*复$/ }).first().click();
+  // 回复一级评论：展开回复框后提交，回复框提交按钮同样为「回复」
+  await page.locator('.comment-action').first().click();
   await page.getByPlaceholder(/回复 @/).fill('E2E 回复');
-  await page.getByRole('button', { name: '发表评论' }).last().click();
-  await expect(page.getByText('回复 @学员小明')).toBeVisible();
+  await page.locator('.comment-reply-form .comment-form-submit').click();
+  // 新版回复区只渲染「@昵称」，不含「回复」前缀
+  await expect(page.getByText('@学员小明')).toBeVisible();
   await expect(page.getByText('E2E 回复')).toBeVisible();
 
   // 删除帖子（级联删除评论与回复）
