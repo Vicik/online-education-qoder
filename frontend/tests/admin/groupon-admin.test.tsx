@@ -147,8 +147,8 @@ describe('GrouponListPage', () => {
       });
       fireEvent.change(screen.getByLabelText('成团人数'), { target: { value: '5' } });
       fireEvent.blur(screen.getByLabelText('成团人数'));
-      // 动态未来时间：避免硬编码日期过期后被 DatePicker 拦截
-      const startAt = dayjs().add(1, 'day').startOf('hour');
+      // 动态未来时间：按业务时区 Asia/Shanghai 生成钟面时间，避免硬编码过期与 CI UTC 时区偏差
+      const startAt = dayjs().tz('Asia/Shanghai').add(1, 'day').startOf('hour');
       const endAt = startAt.add(7, 'day');
       typeDateTime('开始时间', startAt.format('YYYY-MM-DD HH:mm:ss'));
       typeDateTime('结束时间', endAt.format('YYYY-MM-DD HH:mm:ss'));
