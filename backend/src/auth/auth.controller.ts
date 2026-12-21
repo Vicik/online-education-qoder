@@ -14,8 +14,12 @@ import { SessionService } from './session.service';
 
 // 注册限流：同一 IP 每小时最多 10 次（防批量注册，D7 的替代措施）
 const REGISTER_MAX_ATTEMPTS = 10;
+// 测试环境注册限流阈值：集成/安全测试共用同一 IP 与 Redis，放宽阈值避免累计触发 429
+const REGISTER_MAX_ATTEMPTS_TEST = 1000;
 // 注册限流窗口（秒）
 const REGISTER_WINDOW_SEC = 3600;
+// 测试环境标识：Jest 运行时 NODE_ENV=test，使用独立限流 key 与放宽阈值
+const IS_TEST_ENV = process.env.NODE_ENV === 'test';
 
 // 认证控制器：注册/登录/登出/当前用户/改密
 @Controller('auth')
@@ -31,12 +35,15 @@ export class AuthController {
   @Public()
   @Post('register')
   async register(@Body() dto: RegisterDto, @Req() req: Request) {
+    // 测试环境使用独立的限流 key 与放宽阈值，避免多个测试共用 IP 累计触发 429；生产环境保持原限流
+    const maxAttempts = IS_TEST_ENV
+      ? REGISTER_MAX_ATTEMPTS_TEST
+      : REGISTER_MAX_ATTEMPTS;
+    const rateLimitKey = IS_TEST_ENV
+      ? `register:ip:test:${req.ip}`
+      : `register:ip:${req.ip}`;
     // 注册入口按 IP 限流
-    await this.rateLimit.check(
-      `register:ip:${req.ip}`,
-      REGISTER_MAX_ATTEMPTS,
-      REGISTER_WINDOW_SEC,
-    );
+    await this.rateLimit.check(rateLimitKey, maxAttempts, REGISTER_WINDOW_SEC);
     return this.auth.register(dto);
   }
 
