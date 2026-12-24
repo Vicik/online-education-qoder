@@ -54,6 +54,11 @@ export type OrderCreateRequest = Schemas['OrderCreateRequest'];
 // 订单
 export type Order = Schemas['Order'];
 
+// 管理端订单：订单 + 下单用户信息；后端列表与详情均保证返回完整字段
+export type AdminOrder = Required<Schemas['AdminOrder']> & {
+  user: Required<NonNullable<Schemas['AdminOrder']['user']>>;
+};
+
 // 用户领取的优惠券
 export type CouponClaim = Schemas['CouponClaim'];
 

@@ -36,10 +36,11 @@ export const USER_CENTER_NAV_ITEMS: NavItem[] = [
   { path: '/user/password', label: '修改密码' },
 ];
 
-// 管理端侧栏 8 项（无「查看用户端」）
+// 管理端侧栏 9 项（无「查看用户端」）
 export const ADMIN_NAV_ITEMS: NavItem[] = [
   { path: '/admin', label: '工作台' },
   { path: '/admin/courses', label: '课程管理' },
+  { path: '/admin/orders', label: '订单管理' },
   { path: '/admin/groupons', label: '拼团管理' },
   { path: '/admin/flash-sales', label: '秒杀管理' },
   { path: '/admin/questions', label: '题库管理' },

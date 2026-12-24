@@ -71,6 +71,9 @@ export const queryKeys = {
   adminExams: (page: number) => ['admin', 'exams', page] as const,
   adminExam: (id: number) => ['admin', 'exams', 'detail', id] as const,
   adminBlockedWords: (params: string) => ['admin', 'blocked-words', params] as const,
+  // 管理端订单列表（带筛选与分页参数）与单条详情
+  adminOrders: (params: string) => ['admin', 'orders', params] as const,
+  adminOrder: (id: number) => ['admin', 'orders', 'detail', id] as const,
   dashboardStats: ['admin', 'dashboard', 'stats'] as const,
   // 管理端工作台近 15 天趋势
   dashboardTrends: ['admin', 'dashboard', 'trends'] as const,

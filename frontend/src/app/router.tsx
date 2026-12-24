@@ -51,6 +51,7 @@ export const ROUTES: RouteMeta[] = [
   // 预览页使用用户端布局（无管理端侧栏），由顶部品牌与头像承载导航
   { path: '/admin/courses/:id/preview', layout: 'user', requiresAuth: true, roles: ['admin'], lazy: () => import('@/features/admin/courses/CoursePreviewPage') },
   { path: '/admin/courses/:id', layout: 'admin', requiresAuth: true, roles: ['admin'], lazy: () => import('@/features/admin/courses/CourseWorkspacePage') },
+  { path: '/admin/orders', layout: 'admin', requiresAuth: true, roles: ['admin'], lazy: () => import('@/features/admin/orders/AdminOrdersPage') },
   { path: '/admin/groupons', layout: 'admin', requiresAuth: true, roles: ['admin'], lazy: () => import('@/features/admin/groupons/GrouponListPage') },
   { path: '/admin/flash-sales', layout: 'admin', requiresAuth: true, roles: ['admin'], lazy: () => import('@/features/admin/flash-sales/FlashSaleListPage') },
   { path: '/admin/questions', layout: 'admin', requiresAuth: true, roles: ['admin'], lazy: () => import('@/features/admin/questions/QuestionListPage') },
