@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import AdminOrdersPage from '@/features/admin/orders/AdminOrdersPage';
@@ -78,11 +78,12 @@ describe('AdminOrdersPage', () => {
 
     await user.type(screen.getByLabelText('课程名称'), 'TypeScript');
     await user.type(screen.getByLabelText('用户名'), '小明');
-    await user.click(screen.getByLabelText('订单状态'));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '订单状态' }));
     await user.click(await screen.findByTitle('已支付'));
-    await user.click(screen.getByLabelText('时间范围'));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: '时间范围' }));
     await user.click(await screen.findByTitle('近一周'));
-    await user.click(screen.getByRole('button', { name: '查询' }));
+    // antd 会在两个汉字按钮中间插入空格，用正则匹配
+    await user.click(screen.getByRole('button', { name: /查\s*询/ }));
 
     await waitFor(() => {
       const applied = urls[urls.length - 1];
@@ -93,7 +94,7 @@ describe('AdminOrdersPage', () => {
       expect(applied).toContain('page=1');
     });
 
-    await user.click(screen.getByRole('button', { name: '重置' }));
+    await user.click(screen.getByRole('button', { name: /重\s*置/ }));
     await waitFor(() => {
       const reset = urls[urls.length - 1];
       expect(reset).not.toContain('courseName');
@@ -119,11 +120,19 @@ describe('AdminOrdersPage', () => {
     );
 
     renderPage();
-    await user.click(await screen.findByRole('button', { name: 'ZX-DEMO-0001' }));
+    // 等待列表渲染后点击订单号，打开详情弹窗
+    const orderNoButton = await screen.findByRole(
+      'button',
+      { name: 'ZX-DEMO-0001' },
+      { timeout: 5000 },
+    );
+    await user.click(orderNoButton);
 
     await waitFor(() => expect(detailCalled).toBe(true));
-    expect(await screen.findByText('订单详情')).toBeInTheDocument();
-    expect(await screen.findByText('课程原价')).toBeInTheDocument();
-    expect(screen.getByText('支付时间')).toBeInTheDocument();
+    // 弹窗内查找字段，避免与列表表头同名文本冲突
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('订单详情')).toBeInTheDocument();
+    expect(within(dialog).getByText('课程原价')).toBeInTheDocument();
+    expect(within(dialog).getByText('支付时间')).toBeInTheDocument();
   });
 });

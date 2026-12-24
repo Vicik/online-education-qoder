@@ -195,6 +195,8 @@ describe('管理端订单查询与详情（CI 集成，基于种子）', () => {
     await user.get('/api/v1/admin/orders/1').expect(403);
 
     await request(app.getHttpServer()).get('/api/v1/admin/orders').expect(401);
-    await request(app.getHttpServer()).get('/api/v1/admin/orders/1').expect(401);
+    await request(app.getHttpServer())
+      .get('/api/v1/admin/orders/1')
+      .expect(401);
   });
 });

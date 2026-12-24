@@ -725,7 +725,9 @@ describe('OrderService 查询（归属校验与分页）', () => {
     prisma.order.findMany.mockResolvedValue([]);
     prisma.order.count.mockResolvedValue(0);
 
-    await service.listAllOrders({ timeRange: AdminOrderTimeRange.OLDER_THAN_MONTH });
+    await service.listAllOrders({
+      timeRange: AdminOrderTimeRange.OLDER_THAN_MONTH,
+    });
 
     expect(prisma.order.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
