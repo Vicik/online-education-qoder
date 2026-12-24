@@ -160,13 +160,13 @@
 | E2E | 管理员登录 → 侧栏「订单管理」→ 按条件筛选 → 翻页 → 点击订单号打开详情弹窗 → 降序核对 |
 | 人工验收 | 本地真实数据下核对筛选口径、空态、错误重试与默认展示 |
 
-**实测记录（2026-12-24 20:10 更新）**：
+**实测记录（2026-12-24 20:36 更新，含首轮 CI 反馈修复）**：
 
 - `npm run gen:api` 已执行，`src/api/schema.d.ts` 已更新（包含 `/admin/orders`、`/admin/orders/{id}`、`AdminOrder` 与工作台今日/趋势口径描述）。
-- 后端：全量单测 `jest --config jest.config.js --runInBand` 80 suites / 701 tests 通过；集成测试 `test/integration/admin-orders.spec.ts` 6/6、`test/integration/dashboard.spec.ts` 3/3 通过（本机 PostgreSQL + Redis）；`tsc --noEmit -p tsconfig.json` 与 ESLint 通过。`npm run build` 因 safe-delete 清空 `dist` 超时失败（环境限制，非代码错误），改用 `node ./node_modules/typescript/bin/tsc -p tsconfig.json` 更新 `dist`。
-- 前端：`npm run lint`、`npm run typecheck` 通过；工作台 3 个测试文件 6/6、`tests/app/navigation.test.ts` 4/4 通过。
-- **前端组件测试存在 2 项失败（未修复，阻塞 CI）**：`tests/admin/orders-admin.test.tsx` 3 项中 2 项失败——第 81 行 `getByLabelText('订单状态')` 匹配到 antd Select 的外层容器与内部 input 两个元素；第 122 行 `findByRole('button', { name: 'ZX-DEMO-0001' })` 未找到（表格处于空态）。首项「默认查询全部订单并展示课程名、用户名与下单时间」通过。
-- **未跑出结论**：本机前端全量 `npm test` 因 jsdom 并发下多处 20s 超时中止（与本次改动无关）；`npm run build` 与 E2E 未跑，以 CI 实测为准。
+- 后端：全量单测 `jest --config jest.config.js --runInBand` 80 suites / 701 tests 通过；集成测试 `test/integration/admin-orders.spec.ts` 6/6、`test/integration/dashboard.spec.ts` 3/3 通过（本机 PostgreSQL + Redis）；`tsc --noEmit -p tsconfig.json` 通过。`npm run build` 因 safe-delete 清空 `dist` 超时失败（环境限制，非代码错误），改用 `node ./node_modules/typescript/bin/tsc -p tsconfig.json` 更新 `dist`。本机 ESLint 全量受 Windows CRLF 误报影响，改用 `tr -d '\r'` 转 LF 后经 `eslint --stdin` 校验全部改动文件通过。
+- 前端：`npm run lint`（0 errors，5 条既有 fast-refresh warning）、`npm run typecheck` 通过；`tests/admin/orders-admin.test.tsx` 3/3、工作台 3 个测试文件 6/6、`tests/app/navigation.test.ts` 4/4 通过。
+- **首轮推送后 CI 失败及已修复项**：后端 `npm run lint` 报 `src/trade/order/order.service.spec.ts` 与 `test/integration/admin-orders.spec.ts` 两处 Prettier 换行问题，已按 Prettier 要求格式化并复跑 `order.service.spec.ts` 35/35；前端 `npm test` 报 `tests/admin/orders-admin.test.tsx` 3 处测试查询问题——antd Select 用 `getByLabelText` 匹配重复改为 `getByRole('combobox')` + `fireEvent.mouseDown`、两汉字按钮名带空格改为正则 `/查\s*询/` 与 `/重\s*置/`、详情字段用 `within(dialog)` 避开表头同名文本，修复后该文件 3/3 通过。
+- **未跑出结论**：本机前端全量 `npm test` 因 jsdom 并发下多处 20s 超时中止（与本次改动无关）；前端 `npm run build` 与 E2E 未在本机跑，以修复后重新触发的 CI 实测为准。
 
 ## 8. 你漏了这项（已逐项确认）
 
@@ -195,4 +195,4 @@
 - [x] 前端执行 `npm run gen:api` 并导出 `AdminOrder`
 - [x] 前端实现 API 封装、查询键、路由、侧栏、订单管理页面与详情弹窗，补组件单测
 - [x] 同步 `项目说明文档.md`、`backend/接口设计文档.md`、`frontend/前端设计框架.md`
-- [ ] 运行 lint、typecheck、单元/集成测试、构建与 E2E，记录实测结果（lint/typecheck/后端全量单测与集成测试已通过；`tests/admin/orders-admin.test.tsx` 2 项失败待修复，前端构建与 E2E 未跑，以 CI 为准）
+- [ ] 运行 lint、typecheck、单元/集成测试、构建与 E2E，记录实测结果（本机 lint/typecheck、后端全量单测与两文件集成测试、前端订单管理与工作台相关测试已通过；首轮 CI 暴露的 2 处后端 Prettier 格式与 3 处前端测试查询问题已修复，前端构建与 E2E 待修复后 CI 实测）
