@@ -17,6 +17,8 @@ module.exports = {
     'node_modules[\\\\/](?!(sanitize-html|htmlparser2|domhandler|domutils|dom-serializer|entities|domelementtype)[\\\\/])',
   ],
   testEnvironment: 'node',
+  // 测试加载 DTO 时即需装饰器元数据（class-validator / class-transformer）
+  setupFiles: ['reflect-metadata'],
   collectCoverageFrom: [
     'src/**/*.ts',
     '!src/**/*.spec.ts',

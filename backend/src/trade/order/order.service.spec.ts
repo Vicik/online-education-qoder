@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
 import { CouponUserService } from '../../promotion/coupon/coupon.user.service';
+import { AdminOrderTimeRange } from '../dto/admin-order-query.dto';
 import { PaymentGateway } from '../payment/payment-gateway.interface';
 import { PostPaymentHandler } from '../payment/post-payment-handler.interface';
 import { PricingService } from '../pricing/pricing.service';
@@ -682,6 +683,82 @@ describe('OrderService 查询（归属校验与分页）', () => {
         },
       }),
     );
+  });
+
+  it('listAllOrders 组合筛选条件并让 findMany/count 共用同一 where', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-24T16:00:00Z'));
+    const { prisma, service } = setup();
+    prisma.order.findMany.mockResolvedValue([]);
+    prisma.order.count.mockResolvedValue(0);
+
+    await service.listAllOrders({
+      page: 1,
+      pageSize: 20,
+      courseName: 'TypeScript',
+      username: '小明',
+      status: 'paid',
+      timeRange: AdminOrderTimeRange.WEEK,
+    });
+
+    const expectedWhere = {
+      course: { name: { contains: 'TypeScript', mode: 'insensitive' } },
+      user: { nickname: { contains: '小明', mode: 'insensitive' } },
+      status: 'paid',
+      createdAt: {
+        gte: new Date('2026-12-18T16:00:00Z'),
+        lt: new Date('2026-12-25T16:00:00Z'),
+      },
+    };
+    expect(prisma.order.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expectedWhere,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      }),
+    );
+    expect(prisma.order.count).toHaveBeenCalledWith({ where: expectedWhere });
+    jest.useRealTimers();
+  });
+
+  it('listAllOrders olderThanMonth 仅按 createdAt 小于窗口起点过滤', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-12-24T16:00:00Z'));
+    const { prisma, service } = setup();
+    prisma.order.findMany.mockResolvedValue([]);
+    prisma.order.count.mockResolvedValue(0);
+
+    await service.listAllOrders({ timeRange: AdminOrderTimeRange.OLDER_THAN_MONTH });
+
+    expect(prisma.order.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { createdAt: { lt: new Date('2026-11-25T16:00:00Z') } },
+      }),
+    );
+    jest.useRealTimers();
+  });
+
+  it('getAdminOrderById 返回带用户信息的订单详情', async () => {
+    const { prisma, service } = setup();
+    prisma.order.findUnique.mockResolvedValue({
+      ...ORDER_WITH_COURSE,
+      user: { id: 1, email: 'user@example.com', nickname: '学员小明' },
+    });
+
+    const order = await service.getAdminOrderById(10);
+
+    expect(order).toMatchObject({
+      id: 10,
+      courseName: COURSE.name,
+      user: { email: 'user@example.com', nickname: '学员小明' },
+    });
+  });
+
+  it('getAdminOrderById 订单不存在返回 404（code=1002）', async () => {
+    const { prisma, service } = setup();
+    prisma.order.findUnique.mockResolvedValue(null);
+
+    await expect(service.getAdminOrderById(999)).rejects.toMatchObject({
+      bizCode: 1002,
+      status: 404,
+    });
   });
 });
 

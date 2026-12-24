@@ -21,24 +21,30 @@ function setup() {
 }
 
 describe('DashboardService.stats', () => {
-  it('按口径聚合八项统计', async () => {
+  it('按口径聚合统计，已支付/收入/退款仅统计今日实时数据', async () => {
     const { prisma, service } = setup();
     prisma.user.count.mockResolvedValue(12);
     prisma.course.count.mockResolvedValueOnce(5).mockResolvedValueOnce(3);
-    prisma.order.count.mockResolvedValueOnce(9).mockResolvedValueOnce(4);
+    prisma.order.count
+      .mockResolvedValueOnce(9)
+      .mockResolvedValueOnce(4)
+      .mockResolvedValueOnce(2);
     prisma.order.aggregate.mockResolvedValue({
       _sum: { paidCents: 12345 },
     });
     prisma.grouponActivity.count.mockResolvedValue(2);
     prisma.flashSaleActivity.count.mockResolvedValue(1);
 
-    await expect(service.stats()).resolves.toEqual({
+    await expect(
+      service.stats(new Date('2026-12-10T02:00:00Z')),
+    ).resolves.toEqual({
       userCount: 12,
       courseCount: 5,
       publishedCourseCount: 3,
       orderCount: 9,
       paidOrderCount: 4,
       revenueCents: 12345,
+      refundedOrderCount: 2,
       ongoingGrouponCount: 2,
       ongoingFlashSaleCount: 1,
     });
@@ -52,15 +58,35 @@ describe('DashboardService.stats', () => {
     expect(prisma.course.count).toHaveBeenNthCalledWith(2, {
       where: { status: 'published' },
     });
-    // 订单总数与已支付数
+    // 今日上海日界：12-10 00:00+08 至 12-11 00:00+08
+    const todayWhere = {
+      status: 'paid',
+      paidAt: {
+        gte: new Date('2026-12-09T16:00:00.000Z'),
+        lt: new Date('2026-12-10T16:00:00.000Z'),
+      },
+    };
+    // 订单总数与今日已支付数
     expect(prisma.order.count).toHaveBeenNthCalledWith(1);
     expect(prisma.order.count).toHaveBeenNthCalledWith(2, {
-      where: { status: 'paid' },
+      where: todayWhere,
     });
-    // 收入为已支付订单实付额之和
+    // 今日收入为今日已支付订单实付额之和
     expect(prisma.order.aggregate).toHaveBeenCalledWith({
       _sum: { paidCents: true },
-      where: { status: 'paid' },
+      where: todayWhere,
+    });
+    // 今日退款订单按支付台账退款时间归入上海今日
+    expect(prisma.order.count).toHaveBeenNthCalledWith(3, {
+      where: {
+        status: 'refunded',
+        payment: {
+          refundedAt: {
+            gte: new Date('2026-12-09T16:00:00.000Z'),
+            lt: new Date('2026-12-10T16:00:00.000Z'),
+          },
+        },
+      },
     });
     // 进行中活动：状态 ongoing 且未过期
     expect(prisma.grouponActivity.count).toHaveBeenCalledWith({
@@ -87,50 +113,58 @@ describe('DashboardService.stats', () => {
 });
 
 describe('DashboardService.trends', () => {
-  it('返回上海时区连续 15 天并补齐缺失日期', async () => {
+  it('返回上海时区不含今日的连续 15 天并补齐缺失日期', async () => {
     const { prisma, service } = setup();
     prisma.$queryRaw
       .mockResolvedValueOnce([
-        { date: '2026-12-10', newUsers: 2 },
-        { date: '2026-11-27', newUsers: 1 },
+        { date: '2026-12-09', newUsers: 2 },
+        { date: '2026-11-26', newUsers: 1 },
       ])
       .mockResolvedValueOnce([
-        { date: '2026-12-10', paidOrderCount: 3, paidAmountCents: 12345 },
+        { date: '2026-12-09', paidOrderCount: 3, paidAmountCents: 12345 },
       ]);
 
     const result = await service.trends(new Date('2026-12-10T02:00:00Z'));
 
     expect(result.days).toHaveLength(15);
     expect(result.days[0]).toEqual({
-      date: '2026-11-26',
+      date: '2026-11-25',
       newUsers: 0,
       paidOrderCount: 0,
       paidAmountCents: 0,
     });
-    expect(result.days[1]).toMatchObject({ date: '2026-11-27', newUsers: 1 });
+    expect(result.days[1]).toMatchObject({ date: '2026-11-26', newUsers: 1 });
     expect(result.days[14]).toEqual({
-      date: '2026-12-10',
+      date: '2026-12-09',
       newUsers: 2,
       paidOrderCount: 3,
       paidAmountCents: 12345,
     });
 
-    // 上海日界转 UTC：窗口为 11-26 00:00 至 12-11 00:00
+    // 上海日界转 UTC：窗口为 11-25 00:00 至 12-10 00:00（不含今日）
     const calls = prisma.$queryRaw.mock.calls;
     expect(calls).toHaveLength(2);
-    expect(calls[0][1]).toEqual(new Date('2026-11-25T16:00:00.000Z'));
-    expect(calls[0][2]).toEqual(new Date('2026-12-10T16:00:00.000Z'));
+    expect(calls[0][1]).toEqual(new Date('2026-11-24T16:00:00.000Z'));
+    expect(calls[0][2]).toEqual(new Date('2026-12-09T16:00:00.000Z'));
+    expect(calls[1][1]).toEqual(new Date('2026-11-24T16:00:00.000Z'));
+    expect(calls[1][2]).toEqual(new Date('2026-12-09T16:00:00.000Z'));
+
+    // 订单按支付日归集：后续取消/退款保留、当日取消/退款剔除
+    const orderSql = (calls[1][0] as unknown as string[]).join('');
+    expect(orderSql).toContain('"paidAt"');
+    expect(orderSql).toContain("status = 'paid'");
+    expect(orderSql).toContain('"updatedAt"');
   });
 
-  it('跨月跨年窗口日期连续', async () => {
+  it('跨月跨年窗口日期连续且不含今日', async () => {
     const { prisma, service } = setup();
     prisma.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
 
     const result = await service.trends(new Date('2026-01-05T00:30:00Z'));
 
     expect(result.days).toHaveLength(15);
-    expect(result.days[0].date).toBe('2025-12-22');
-    expect(result.days[14].date).toBe('2026-01-05');
+    expect(result.days[0].date).toBe('2025-12-21');
+    expect(result.days[14].date).toBe('2026-01-04');
     expect(new Set(result.days.map((day) => day.date)).size).toBe(15);
   });
 
@@ -140,7 +174,7 @@ describe('DashboardService.trends', () => {
 
     const result = await service.trends(new Date('2026-12-10T16:00:00Z'));
 
-    expect(result.days[0].date).toBe('2026-11-27');
-    expect(result.days[14].date).toBe('2026-12-11');
+    expect(result.days[0].date).toBe('2026-11-26');
+    expect(result.days[14].date).toBe('2026-12-10');
   });
 });

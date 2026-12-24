@@ -459,6 +459,19 @@ components:
         paidAt: { type: string, format: date-time, nullable: true }
         createdAt: { type: string, format: date-time }
 
+    AdminOrder:
+      allOf:
+        - $ref: '#/components/schemas/Order'
+        - type: object
+          properties:
+            user:
+              type: object
+              properties:
+                id: { type: integer }
+                email: { type: string }
+                nickname: { type: string }
+              description: 下单用户信息（管理端客服/审计排查用）
+
     GrouponActivityBrief:
       type: object
       properties:
@@ -824,8 +837,9 @@ components:
         courseCount: { type: integer }
         publishedCourseCount: { type: integer }
         orderCount: { type: integer }
-        paidOrderCount: { type: integer }
-        revenueCents: { type: integer }
+        paidOrderCount: { type: integer, description: 今日已支付订单数（按支付时间，上海自然日） }
+        revenueCents: { type: integer, description: 今日已支付订单实付额之和（分） }
+        refundedOrderCount: { type: integer, description: 今日退款订单数（按支付台账退款时间，上海自然日） }
         ongoingGrouponCount: { type: integer }
         ongoingFlashSaleCount: { type: integer }
     DashboardTrendPoint:
@@ -834,11 +848,11 @@ components:
       properties:
         date: { type: string, description: 'YYYY-MM-DD（Asia/Shanghai）' }
         newUsers: { type: integer, description: 当日新增普通用户数 }
-        paidOrderCount: { type: integer, description: 当日新增且已支付的订单数 }
-        paidAmountCents: { type: integer, description: 当日新增且已支付订单实付额（分） }
+        paidOrderCount: { type: integer, description: '当日支付订单数；后续取消/退款不回溯，当日取消/退款剔除' }
+        paidAmountCents: { type: integer, description: '当日支付订单实付额（分）；后续取消/退款不回溯，当日取消/退款剔除' }
     DashboardTrends:
       type: object
-      description: 'data 结构：工作台近 15 天趋势（日期升序，缺失日补 0）'
+      description: 'data 结构：工作台近 15 个完整自然日趋势（不含今日，日期升序，缺失日补 0）'
       properties:
         days:
           type: array
@@ -1679,18 +1693,52 @@ paths:
   /admin/orders:
     get:
       tags: [orders]
-      summary: 全部订单（客服/审计）
+      summary: 全部订单查询（管理端，支持筛选与分页）
       parameters:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/PageSize' }
+        - in: query
+          name: courseName
+          schema: { type: string, maxLength: 40 }
+          description: 课程名称模糊匹配（忽略大小写，首尾去空格）
+        - in: query
+          name: username
+          schema: { type: string, maxLength: 50 }
+          description: 用户名（昵称）模糊匹配（忽略大小写，首尾去空格）
+        - in: query
+          name: status
+          schema: { type: string, enum: [pending, paid, refunded, cancelled] }
+          description: 订单状态精确筛选
+        - in: query
+          name: timeRange
+          schema:
+            type: string
+            enum: [all, week, last15days, month, olderThanMonth]
+            default: all
+          description: '按下单时间 createdAt 与上海自然日窗口筛选：all=全部时间；week=近一周（近 7 个自然日）；last15days=近15天；month=近一个月（近 30 个自然日）；olderThanMonth=一个月以上（早于近 30 个自然日窗口起点）'
       responses:
         '200':
-          description: 'data: Page（items: Order）'
+          description: 'data: Page（items: AdminOrder，按 createdAt 降序）'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Envelope' }
         '401': { $ref: '#/components/responses/Err401' }
         '403': { $ref: '#/components/responses/Err403' }
+  /admin/orders/{id}:
+    get:
+      tags: [orders]
+      summary: 订单详情（管理端，客服/审计）
+      parameters:
+        - { $ref: '#/components/parameters/orderId' }
+      responses:
+        '200':
+          description: 'data: AdminOrder'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '401': { $ref: '#/components/responses/Err401' }
+        '403': { $ref: '#/components/responses/Err403' }
+        '404': { $ref: '#/components/responses/Err404' }
 
   /groupons:
     get:
@@ -2675,7 +2723,7 @@ paths:
   /admin/dashboard/trends:
     get:
       tags: [admin-dashboard]
-      summary: 工作台近 15 天趋势
+      summary: 工作台近 15 个完整自然日趋势（不含今日）
       responses:
         '200':
           description: 'data: DashboardTrends'

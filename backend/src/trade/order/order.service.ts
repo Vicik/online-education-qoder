@@ -1,6 +1,11 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { ActivityType, Order, OrderStatus } from '@prisma/client';
+import {
+  Prisma,
+  type ActivityType,
+  type Order,
+  type OrderStatus,
+} from '@prisma/client';
 import { ErrorCode } from '../../common/constants/error-codes';
 import { BizException } from '../../common/exceptions/biz.exception';
 import { IdempotencyService } from '../../common/idempotency/idempotency.service';
@@ -8,7 +13,12 @@ import { PageQuery } from '../../common/dto/page-query.dto';
 import { PageResult } from '../../common/dto/page-result';
 import { CouponUserService } from '../../promotion/coupon/coupon.user.service';
 import { PrismaService } from '../../prisma/prisma.service';
+import {
+  AdminOrderQuery,
+  AdminOrderTimeRange,
+} from '../dto/admin-order-query.dto';
 import { CreateOrderDto } from '../dto/create-order.dto';
+import { resolveAdminOrderWindow } from './admin-order-time-range';
 import {
   PAYMENT_GATEWAY,
   PaymentGateway,
@@ -376,25 +386,59 @@ export class OrderService {
     };
   }
 
-  // 全部订单分页（管理端）：联查课程与下单用户
-  async listAllOrders(page: PageQuery): Promise<PageResult<AdminOrderView>> {
+  // 全部订单分页（管理端）：联查课程与下单用户，支持筛选与 createdAt 降序
+  async listAllOrders(
+    query: AdminOrderQuery,
+  ): Promise<PageResult<AdminOrderView>> {
     // 分页参数兜底
-    const pageNo = page.page ?? 1;
-    const pageSize = page.pageSize ?? 20;
+    const pageNo = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    // 按下单时间与上海自然日窗口计算时间边界
+    const window = resolveAdminOrderWindow(new Date(), query.timeRange);
+    // 组合筛选条件：课程名、昵称、状态、下单时间均为「且」
+    const where: Prisma.OrderWhereInput = {
+      ...(query.courseName
+        ? {
+            course: {
+              name: { contains: query.courseName, mode: 'insensitive' },
+            },
+          }
+        : {}),
+      ...(query.username
+        ? {
+            user: {
+              nickname: { contains: query.username, mode: 'insensitive' },
+            },
+          }
+        : {}),
+      ...(query.status ? { status: query.status } : {}),
+      // 「一个月以上」只取早于近 30 天窗口起点的订单，其余时间档按 [start, end) 过滤
+      ...(query.timeRange === AdminOrderTimeRange.OLDER_THAN_MONTH
+        ? { createdAt: { lt: window.start } }
+        : window.start || window.end
+          ? {
+              createdAt: {
+                ...(window.start ? { gte: window.start } : {}),
+                ...(window.end ? { lt: window.end } : {}),
+              },
+            }
+          : {}),
+    };
 
     const [rows, total] = await Promise.all([
       // 当前页订单（带课程名称与用户信息）
       this.prisma.order.findMany({
+        where,
         include: {
           course: { select: { name: true } },
           user: { select: { id: true, email: true, nickname: true } },
         },
         skip: (pageNo - 1) * pageSize,
         take: pageSize,
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
-      // 总条数
-      this.prisma.order.count(),
+      // 总条数：与当前页共用同一筛选条件
+      this.prisma.order.count({ where }),
     ]);
 
     return {
@@ -405,6 +449,26 @@ export class OrderService {
       total,
       page: pageNo,
       pageSize,
+    };
+  }
+
+  // 管理员订单详情：按 id 查询，联查课程与用户信息
+  async getAdminOrderById(orderId: number): Promise<AdminOrderView> {
+    // 查询订单并带出课程名称与用户信息
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        course: { select: { name: true } },
+        user: { select: { id: true, email: true, nickname: true } },
+      },
+    });
+    // 订单不存在返回 404
+    if (!order) {
+      throw new BizException(ErrorCode.RESOURCE_NOT_FOUND, '订单不存在', 404);
+    }
+    return {
+      ...toOrderView(order, order.course.name),
+      user: order.user,
     };
   }
 

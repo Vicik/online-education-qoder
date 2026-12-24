@@ -53,7 +53,7 @@ describe('工作台统计（CI 集成，基于种子）', () => {
     return agent;
   };
 
-  it('管理员获取八项统计且均为非负整数', async () => {
+  it('管理员获取九项统计且均为非负整数', async () => {
     const agent = await adminAgent();
 
     const res = await agent.get('/api/v1/admin/dashboard/stats').expect(200);
@@ -67,6 +67,7 @@ describe('工作台统计（CI 集成，基于种子）', () => {
         'orderCount',
         'paidOrderCount',
         'publishedCourseCount',
+        'refundedOrderCount',
         'revenueCents',
         'userCount',
       ].sort(),
@@ -76,23 +77,44 @@ describe('工作台统计（CI 集成，基于种子）', () => {
       expect(value as number).toBeGreaterThanOrEqual(0);
     }
 
-    // 与数据库直接计数一致（用户仅普通角色、课程已发布数）
+    // 与数据库直接计数一致（用户仅普通角色、课程已发布数、今日已支付）
     expect(stats.userCount).toBe(
       await prisma.user.count({ where: { role: 'user' } }),
     );
     expect(stats.publishedCourseCount).toBe(
       await prisma.course.count({ where: { status: 'published' } }),
     );
+    // 今日上海日界
+    const today = toShanghaiISO(new Date()).slice(0, 10);
+    const todayStart = new Date(`${today}T00:00:00+08:00`);
+    const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+    const todayPaidWhere = {
+      status: 'paid' as const,
+      paidAt: { gte: todayStart, lt: tomorrowStart },
+    };
     expect(stats.paidOrderCount).toBe(
-      await prisma.order.count({ where: { status: 'paid' } }),
+      await prisma.order.count({ where: todayPaidWhere }),
+    );
+    const todayRevenue = await prisma.order.aggregate({
+      _sum: { paidCents: true },
+      where: todayPaidWhere,
+    });
+    expect(stats.revenueCents).toBe(todayRevenue._sum.paidCents ?? 0);
+    expect(stats.refundedOrderCount).toBe(
+      await prisma.order.count({
+        where: {
+          status: 'refunded',
+          payment: { refundedAt: { gte: todayStart, lt: tomorrowStart } },
+        },
+      }),
     );
   });
 
-  it('管理员获取近 15 天趋势且当日数据与数据库一致', async () => {
+  it('管理员获取不含今日的近 15 天趋势且末日数据与数据库一致', async () => {
     const agent = await adminAgent();
 
     const res = await agent.get('/api/v1/admin/dashboard/trends').expect(200);
-    // 15 个连续自然日，末项为上海今天
+    // 15 个连续自然日，末项为上海昨天（不含今日）
     const days = res.body.data.days;
     expect(days).toHaveLength(15);
     for (let i = 1; i < days.length; i += 1) {
@@ -100,8 +122,10 @@ describe('工作台统计（CI 集成，基于种子）', () => {
       const curr = new Date(`${days[i].date}T00:00:00Z`).getTime();
       expect(curr - prev).toBe(24 * 60 * 60 * 1000);
     }
-    const today = toShanghaiISO(new Date()).slice(0, 10);
-    expect(days[14].date).toBe(today);
+    const yesterday = toShanghaiISO(
+      new Date(Date.now() - 24 * 60 * 60 * 1000),
+    ).slice(0, 10);
+    expect(days[14].date).toBe(yesterday);
     // 字段均为非负整数
     for (const day of days) {
       expect(day.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -114,8 +138,8 @@ describe('工作台统计（CI 集成，基于种子）', () => {
         expect(day[key]).toBeGreaterThanOrEqual(0);
       }
     }
-    // 当日口径与数据库直查一致（上海日界）
-    const start = new Date(`${today}T00:00:00+08:00`);
+    // 末日口径与数据库直查一致（上海日界，按支付时间归日）
+    const start = new Date(`${yesterday}T00:00:00+08:00`);
     const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
     expect(days[14].newUsers).toBe(
       await prisma.user.count({
@@ -124,12 +148,12 @@ describe('工作台统计（CI 集成，基于种子）', () => {
     );
     expect(days[14].paidOrderCount).toBe(
       await prisma.order.count({
-        where: { status: 'paid', createdAt: { gte: start, lt: end } },
+        where: { status: 'paid', paidAt: { gte: start, lt: end } },
       }),
     );
     const revenue = await prisma.order.aggregate({
       _sum: { paidCents: true },
-      where: { status: 'paid', createdAt: { gte: start, lt: end } },
+      where: { status: 'paid', paidAt: { gte: start, lt: end } },
     });
     expect(days[14].paidAmountCents).toBe(revenue._sum.paidCents ?? 0);
   });

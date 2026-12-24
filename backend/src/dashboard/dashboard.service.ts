@@ -10,6 +10,7 @@ export interface DashboardStats {
   orderCount: number;
   paidOrderCount: number;
   revenueCents: number;
+  refundedOrderCount: number;
   ongoingGrouponCount: number;
   ongoingFlashSaleCount: number;
 }
@@ -22,7 +23,7 @@ export interface DashboardTrendPoint {
   paidAmountCents: number;
 }
 
-// 工作台近 15 天趋势响应：日期升序且缺失日补 0
+// 工作台近 15 个完整自然日（不含今日）趋势响应：日期升序且缺失日补 0
 export interface DashboardTrends {
   days: DashboardTrendPoint[];
 }
@@ -40,7 +41,7 @@ interface OrderTrendRow {
   paidAmountCents: number;
 }
 
-// 趋势窗口天数：含今天共 15 个自然日
+// 趋势窗口天数：不含今天，取昨天及之前共 15 个完整自然日
 const TREND_DAYS = 15;
 
 // 日期（YYYY-MM-DD）平移天数：按 UTC 日历运算，避免运行环境时区干扰
@@ -57,10 +58,13 @@ export class DashboardService {
   // 构造函数：注入 Prisma
   constructor(private readonly prisma: PrismaService) {}
 
-  // 统计总数、已支付与收入；进行中活动要求状态 ongoing 且未过期
-  async stats(): Promise<DashboardStats> {
-    // 统计基准时间：活动需 endAt 晚于当前
-    const now = new Date();
+  // 统计总数、今日已支付/收入/退款；进行中活动要求状态 ongoing 且未过期
+  async stats(now: Date = new Date()): Promise<DashboardStats> {
+    // 上海时区今天（YYYY-MM-DD）
+    const today = toShanghaiISO(now).slice(0, 10);
+    // 上海今日与明日日界对应的 UTC 瞬时
+    const todayStart = new Date(`${today}T00:00:00+08:00`);
+    const tomorrowStart = new Date(`${shiftDate(today, 1)}T00:00:00+08:00`);
     // 同一事务快照内取数，避免口径时间点不一致
     const [
       userCount,
@@ -69,6 +73,7 @@ export class DashboardService {
       orderCount,
       paidOrderCount,
       revenue,
+      refundedOrderCount,
       ongoingGrouponCount,
       ongoingFlashSaleCount,
     ] = await this.prisma.$transaction([
@@ -80,12 +85,27 @@ export class DashboardService {
       this.prisma.course.count({ where: { status: 'published' } }),
       // 订单总数（全部状态）
       this.prisma.order.count(),
-      // 已支付订单
-      this.prisma.order.count({ where: { status: 'paid' } }),
-      // 已支付订单实付额之和
+      // 今日已支付订单：按支付时间归入上海今日，当日取消/退款不计入
+      this.prisma.order.count({
+        where: {
+          status: 'paid',
+          paidAt: { gte: todayStart, lt: tomorrowStart },
+        },
+      }),
+      // 今日已支付订单实付额之和
       this.prisma.order.aggregate({
         _sum: { paidCents: true },
-        where: { status: 'paid' },
+        where: {
+          status: 'paid',
+          paidAt: { gte: todayStart, lt: tomorrowStart },
+        },
+      }),
+      // 今日退款订单：按支付台账的退款时间归入上海今日
+      this.prisma.order.count({
+        where: {
+          status: 'refunded',
+          payment: { refundedAt: { gte: todayStart, lt: tomorrowStart } },
+        },
       }),
       // 进行中拼团：状态 ongoing 且未过期
       this.prisma.grouponActivity.count({
@@ -104,21 +124,21 @@ export class DashboardService {
       orderCount,
       paidOrderCount,
       revenueCents: revenue._sum.paidCents ?? 0,
+      refundedOrderCount,
       ongoingGrouponCount,
       ongoingFlashSaleCount,
     };
   }
 
-  // 近 15 天新增用户与已支付订单趋势：按上海自然日切分并补零
+  // 近 15 个完整自然日（不含今日）新增用户与已支付订单趋势：按上海自然日切分并补零
   async trends(now: Date = new Date()): Promise<DashboardTrends> {
     // 上海时区今天（YYYY-MM-DD）
     const today = toShanghaiISO(now).slice(0, 10);
-    // 窗口首日（14 天前）与窗口后一日
-    const firstDay = shiftDate(today, -(TREND_DAYS - 1));
-    const nextDay = shiftDate(today, 1);
+    // 窗口首日（15 天前）与窗口上界（今日 00:00，开区间以排除今日）
+    const firstDay = shiftDate(today, -TREND_DAYS);
     // 上海日界对应的 UTC 瞬时
     const start = new Date(`${firstDay}T00:00:00+08:00`);
-    const end = new Date(`${nextDay}T00:00:00+08:00`);
+    const end = new Date(`${today}T00:00:00+08:00`);
 
     // 同一事务快照内聚合用户与已支付订单，避免两次查询时间点不一致
     const [userRows, orderRows] = await this.prisma.$transaction([
@@ -131,15 +151,21 @@ export class DashboardService {
           AND "createdAt" >= (${start} AT TIME ZONE 'UTC')
           AND "createdAt" < (${end} AT TIME ZONE 'UTC')
         GROUP BY 1`,
-      // 已支付订单按下单日计数并汇总实付额（分）
+      // 已支付订单按支付日计数并汇总实付额（分）：
+      // 后续日期取消/退款不回溯修改支付日数据；当日支付又当日取消/退款则剔除
       this.prisma.$queryRaw<OrderTrendRow[]>`
-        SELECT to_char("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD') AS date,
+        SELECT to_char("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD') AS date,
                count(*)::int AS "paidOrderCount",
                coalesce(sum("paidCents"), 0)::int AS "paidAmountCents"
         FROM orders
-        WHERE status = 'paid'
-          AND "createdAt" >= (${start} AT TIME ZONE 'UTC')
-          AND "createdAt" < (${end} AT TIME ZONE 'UTC')
+        WHERE "paidAt" IS NOT NULL
+          AND "paidAt" >= (${start} AT TIME ZONE 'UTC')
+          AND "paidAt" < (${end} AT TIME ZONE 'UTC')
+          AND (
+            status = 'paid'
+            OR to_char("updatedAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')
+               > to_char("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')
+          )
         GROUP BY 1`,
     ]);
 

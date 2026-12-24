@@ -2068,7 +2068,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 全部订单（客服/审计） */
+        /** 全部订单查询（管理端，支持筛选与分页） */
         get: {
             parameters: {
                 query?: {
@@ -2076,6 +2076,14 @@ export interface paths {
                     page?: components["parameters"]["Page"];
                     /** @description 每页条数，默认 20 最大 100 */
                     pageSize?: components["parameters"]["PageSize"];
+                    /** @description 课程名称模糊匹配（忽略大小写，首尾去空格） */
+                    courseName?: string;
+                    /** @description 用户名（昵称）模糊匹配（忽略大小写，首尾去空格） */
+                    username?: string;
+                    /** @description 订单状态精确筛选 */
+                    status?: "pending" | "paid" | "refunded" | "cancelled";
+                    /** @description 按下单时间 createdAt 与上海自然日窗口筛选：all=全部时间；week=近一周（近 7 个自然日）；last15days=近15天；month=近一个月（近 30 个自然日）；olderThanMonth=一个月以上（早于近 30 个自然日窗口起点） */
+                    timeRange?: "all" | "week" | "last15days" | "month" | "olderThanMonth";
                 };
                 header?: never;
                 path?: never;
@@ -2083,7 +2091,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description data: Page（items: Order） */
+                /** @description data: Page（items: AdminOrder，按 createdAt 降序） */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -2094,6 +2102,47 @@ export interface paths {
                 };
                 401: components["responses"]["Err401"];
                 403: components["responses"]["Err403"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 订单详情（管理端，客服/审计） */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["orderId"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description data: AdminOrder */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Envelope"];
+                    };
+                };
+                401: components["responses"]["Err401"];
+                403: components["responses"]["Err403"];
+                404: components["responses"]["Err404"];
             };
         };
         put?: never;
@@ -4359,7 +4408,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 工作台近 15 天趋势 */
+        /** 工作台近 15 个完整自然日趋势（不含今日） */
         get: {
             parameters: {
                 query?: never;
@@ -4796,6 +4845,14 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
+        AdminOrder: components["schemas"]["Order"] & {
+            /** @description 下单用户信息（管理端客服/审计排查用） */
+            user?: {
+                id?: number;
+                email?: string;
+                nickname?: string;
+            };
+        };
         GrouponActivityBrief: {
             id?: number;
             courseId?: number;
@@ -5174,8 +5231,12 @@ export interface components {
             courseCount?: number;
             publishedCourseCount?: number;
             orderCount?: number;
+            /** @description 今日已支付订单数（按支付时间，上海自然日） */
             paidOrderCount?: number;
+            /** @description 今日已支付订单实付额之和（分） */
             revenueCents?: number;
+            /** @description 今日退款订单数（按支付台账退款时间，上海自然日） */
+            refundedOrderCount?: number;
             ongoingGrouponCount?: number;
             ongoingFlashSaleCount?: number;
         };
@@ -5185,12 +5246,12 @@ export interface components {
             date?: string;
             /** @description 当日新增普通用户数 */
             newUsers?: number;
-            /** @description 当日新增且已支付的订单数 */
+            /** @description 当日支付订单数；后续取消/退款不回溯，当日取消/退款剔除 */
             paidOrderCount?: number;
-            /** @description 当日新增且已支付订单实付额（分） */
+            /** @description 当日支付订单实付额（分）；后续取消/退款不回溯，当日取消/退款剔除 */
             paidAmountCents?: number;
         };
-        /** @description data 结构：工作台近 15 天趋势（日期升序，缺失日补 0） */
+        /** @description data 结构：工作台近 15 个完整自然日趋势（不含今日，日期升序，缺失日补 0） */
         DashboardTrends: {
             days?: components["schemas"]["DashboardTrendPoint"][];
         };
