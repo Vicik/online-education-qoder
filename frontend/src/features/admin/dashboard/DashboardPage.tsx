@@ -12,14 +12,14 @@ const STAT_CARDS: Array<{
   title: string;
   money?: boolean;
 }> = [
-  { key: 'userCount', title: '用户总数' },
-  { key: 'courseCount', title: '课程总数' },
-  { key: 'publishedCourseCount', title: '已发布课程' },
-  { key: 'orderCount', title: '订单总数' },
-  { key: 'paidOrderCount', title: '已支付订单' },
-  { key: 'revenueCents', title: '收入（元）', money: true },
+  // 前三项为今日实时数据，其后为进行中活动与累计统计
+  { key: 'paidOrderCount', title: '今日已支付订单' },
+  { key: 'revenueCents', title: '今日收入（元）', money: true },
+  { key: 'refundedOrderCount', title: '今日退款订单数量' },
   { key: 'ongoingGrouponCount', title: '进行中拼团' },
   { key: 'ongoingFlashSaleCount', title: '进行中秒杀' },
+  { key: 'publishedCourseCount', title: '已发布课程' },
+  { key: 'userCount', title: '用户总数' },
 ];
 
 // 工作台页面：展示管理端统计卡片

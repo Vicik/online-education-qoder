@@ -22,7 +22,7 @@ function envelope<T>(data: T) {
   return { code: 0, message: 'ok', data, requestId: 'r-dashboard' };
 }
 
-// 统计样例：八项齐全，收入以分存储
+// 统计样例：九项齐全，收入以分存储
 const STATS = {
   userCount: 11,
   courseCount: 22,
@@ -30,14 +30,15 @@ const STATS = {
   orderCount: 44,
   paidOrderCount: 55,
   revenueCents: 12345,
+  refundedOrderCount: 88,
   ongoingGrouponCount: 66,
   ongoingFlashSaleCount: 77,
 };
 
-// 趋势样例：15 天连续，覆盖折线与双轴柱状图
+// 趋势样例：不含今日的 15 天连续数据，覆盖折线与双轴柱状图
 const TRENDS = {
   days: Array.from({ length: 15 }, (_, index) => ({
-    date: dayjs('2026-11-26').add(index, 'day').format('YYYY-MM-DD'),
+    date: dayjs('2026-11-25').add(index, 'day').format('YYYY-MM-DD'),
     newUsers: index,
     paidOrderCount: index % 3,
     paidAmountCents: index * 100,
@@ -54,7 +55,7 @@ function mockTrends() {
 }
 
 describe('DashboardPage', () => {
-  it('展示接口返回的八项统计与两张趋势图，收入分转元', async () => {
+  it('展示接口返回的七张统计卡片与两张趋势图，收入分转元', async () => {
     server.use(
       http.get(/\/api\/v1\/admin\/dashboard\/stats$/, () =>
         HttpResponse.json(envelope(STATS)),
@@ -71,27 +72,33 @@ describe('DashboardPage', () => {
       await screen.findByRole('heading', { name: '工作台' }),
     ).toBeInTheDocument();
 
-    // 八张卡片标题
-    for (const title of [
-      '用户总数',
-      '课程总数',
-      '已发布课程',
-      '订单总数',
-      '已支付订单',
-      '收入（元）',
+    // 七张卡片标题：今日三项置顶，其后进行中拼团与秒杀，无课程总数/订单总数
+    const titles = [
+      '今日已支付订单',
+      '今日收入（元）',
+      '今日退款订单数量',
       '进行中拼团',
       '进行中秒杀',
-    ]) {
+      '已发布课程',
+      '用户总数',
+    ];
+    for (const title of titles) {
       expect(await screen.findByText(title)).toBeInTheDocument();
     }
+    const cardTitles = Array.from(
+      document.querySelectorAll('.ant-statistic-title'),
+    ).map((node) => node.textContent);
+    expect(cardTitles).toEqual(titles);
+    expect(screen.queryByText('课程总数')).not.toBeInTheDocument();
+    expect(screen.queryByText('订单总数')).not.toBeInTheDocument();
 
     // 非收入项按整数展示
-    for (const value of ['11', '22', '33', '44', '55', '66', '77']) {
+    for (const value of ['11', '33', '55', '66', '77', '88']) {
       expect(await screen.findByText(value)).toBeInTheDocument();
     }
     // 收入由分转元并保留两位小数（antd 将数值拆分为整数与小数两段）
     expect(
-      (await screen.findByText('收入（元）')).closest('.ant-statistic'),
+      (await screen.findByText('今日收入（元）')).closest('.ant-statistic'),
     ).toHaveTextContent('123.45');
     expect(screen.getByText('¥')).toBeInTheDocument();
     // 加载完成后不再出现占位符
@@ -115,7 +122,7 @@ describe('DashboardPage', () => {
       xAxis: { data: string[] };
       series: Array<{ name: string; data: number[] }>;
     };
-    expect(userOption.xAxis.data[0]).toBe('11-26');
+    expect(userOption.xAxis.data[0]).toBe('11-25');
     expect(userOption.xAxis.data).toHaveLength(15);
     expect(userOption.series[0].name).toBe('新增用户');
     expect(userOption.series[0].data[0]).toBe(0);
@@ -163,7 +170,7 @@ describe('DashboardPage', () => {
 
     expect(await screen.findByText('11')).toBeInTheDocument();
     expect(
-      screen.getByText('收入（元）').closest('.ant-statistic'),
+      screen.getByText('今日收入（元）').closest('.ant-statistic'),
     ).toHaveTextContent('123.45');
     await waitFor(() => expect(requestCount).toBe(2));
     expect(screen.queryByText('工作台统计加载失败')).not.toBeInTheDocument();
