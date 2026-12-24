@@ -167,6 +167,7 @@
 - 前端：`npm run lint`（0 errors，5 条既有 fast-refresh warning）、`npm run typecheck` 通过；`tests/admin/orders-admin.test.tsx` 3/3、工作台 3 个测试文件 6/6、`tests/app/navigation.test.ts` 4/4 通过。
 - **首轮推送后 CI 失败及已修复项**：后端 `npm run lint` 报 `src/trade/order/order.service.spec.ts` 与 `test/integration/admin-orders.spec.ts` 两处 Prettier 换行问题，已按 Prettier 要求格式化并复跑 `order.service.spec.ts` 35/35；前端 `npm test` 报 `tests/admin/orders-admin.test.tsx` 3 处测试查询问题——antd Select 用 `getByLabelText` 匹配重复改为 `getByRole('combobox')` + `fireEvent.mouseDown`、两汉字按钮名带空格改为正则 `/查\s*询/` 与 `/重\s*置/`、详情字段用 `within(dialog)` 避开表头同名文本，修复后该文件 3/3 通过。
 - **未跑出结论**：本机前端全量 `npm test` 因 jsdom 并发下多处 20s 超时中止（与本次改动无关）；前端 `npm run build` 与 E2E 未在本机跑，以修复后重新触发的 CI 实测为准。
+- **复推后 CI 全部通过（commit `01d963c`，2026-12-24 20:43）**：后端 `lint / build / unit / integration`、前端 `ci`（gen:api 校验 + lint + typecheck + npm test + build）、`playwright (chromium)`、`migrate deploy` 4 项均 success。
 
 ## 8. 你漏了这项（已逐项确认）
 
@@ -195,4 +196,4 @@
 - [x] 前端执行 `npm run gen:api` 并导出 `AdminOrder`
 - [x] 前端实现 API 封装、查询键、路由、侧栏、订单管理页面与详情弹窗，补组件单测
 - [x] 同步 `项目说明文档.md`、`backend/接口设计文档.md`、`frontend/前端设计框架.md`
-- [ ] 运行 lint、typecheck、单元/集成测试、构建与 E2E，记录实测结果（本机 lint/typecheck、后端全量单测与两文件集成测试、前端订单管理与工作台相关测试已通过；首轮 CI 暴露的 2 处后端 Prettier 格式与 3 处前端测试查询问题已修复，前端构建与 E2E 待修复后 CI 实测）
+- [x] 运行 lint、typecheck、单元/集成测试、构建与 E2E，记录实测结果（本机相关测试通过；首轮 CI 暴露的 2 处后端 Prettier 格式与 3 处前端测试查询问题修复后，commit `01d963c` 的 4 项 CI 全部 success）
