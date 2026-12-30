@@ -39,7 +39,7 @@ function renderPage() {
 }
 
 describe('AdminOrdersPage', () => {
-  it('默认查询全部订单并展示课程名、用户名与下单时间', async () => {
+  it('默认查询全部订单并展示课程名、用户名与下单时间，用户列不展示邮箱', async () => {
     let requestedUrl = '';
     server.use(
       http.get(/\/api\/v1\/admin\/orders$/, ({ request }) => {
@@ -55,7 +55,7 @@ describe('AdminOrdersPage', () => {
     expect(await screen.findByText('ZX-DEMO-0001')).toBeInTheDocument();
     expect(screen.getByText('TypeScript 系统入门')).toBeInTheDocument();
     expect(screen.getByText('学员小明')).toBeInTheDocument();
-    expect(screen.getByText('user@example.com')).toBeInTheDocument();
+    expect(screen.queryByText('user@example.com')).not.toBeInTheDocument();
     expect(requestedUrl).toContain('page=1');
     expect(requestedUrl).toContain('pageSize=20');
     expect(requestedUrl).not.toContain('timeRange');

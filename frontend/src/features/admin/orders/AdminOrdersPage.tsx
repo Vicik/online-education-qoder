@@ -103,12 +103,7 @@ export default function AdminOrdersPage() {
     {
       title: '用户名',
       key: 'user',
-      render: (_: unknown, record) => (
-        <div>
-          <div>{record.user.nickname}</div>
-          <div className="orders-subtext">{record.user.email}</div>
-        </div>
-      ),
+      render: (_: unknown, record) => record.user.nickname,
     },
     {
       title: '订单状态',

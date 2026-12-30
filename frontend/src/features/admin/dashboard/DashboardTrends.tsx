@@ -36,20 +36,20 @@ export default function DashboardTrends() {
       )}
       <Row gutter={[16, 16]}>
         <Col span={24}>
-          <Card title="近15天新增用户" loading={query.isLoading}>
-            <EChart
-              option={buildUserTrendOption(days, colors)}
-              height={CHART_HEIGHT}
-              ariaLabel="近15天新增用户折线图"
-            />
-          </Card>
-        </Col>
-        <Col span={24}>
           <Card title="近15天已支付订单量与金额" loading={query.isLoading}>
             <EChart
               option={buildOrderTrendOption(days, colors)}
               height={CHART_HEIGHT}
               ariaLabel="近15天已支付订单量与金额柱状图"
+            />
+          </Card>
+        </Col>
+        <Col span={24}>
+          <Card title="近15天新增用户" loading={query.isLoading}>
+            <EChart
+              option={buildUserTrendOption(days, colors)}
+              height={CHART_HEIGHT}
+              ariaLabel="近15天新增用户折线图"
             />
           </Card>
         </Col>

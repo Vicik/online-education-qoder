@@ -112,7 +112,13 @@
 .side-layout {
   min-height: 100vh;
 }
+/* 侧栏不随页面滚动：相对视口吸顶，内容过长时侧栏内部滚动 */
 .side-sider {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  overflow-y: auto;
   background: #fff !important;
   border-right: 1px solid var(--color-border-secondary, #ebedf0);
 }
@@ -124,6 +130,10 @@
   align-items: center;
   justify-content: flex-end;
   margin-bottom: 16px;
+}
+/* 管理端右上角退出按钮：按下时保持默认边框色，去掉 antd 的蓝色激活边框 */
+.side-header .ant-btn.ant-btn-variant-outlined:not(:disabled):active {
+  border-color: var(--color-border-secondary, #d9d9d9);
 }
 /* 用户中心：导航下方整体 1200px 居中，侧栏与内容区各为一张白色卡片 */
 .user-center-page {
@@ -137,11 +147,13 @@
   gap: 20px;
   background: transparent;
 }
+/* 用户中心：吸顶位置与初始间距一致（64px 导航 + 24px 外边距），滚动时零位移 */
 .user-center-layout .side-sider {
-  align-self: flex-start;
+  top: calc(var(--layout-nav-height) + 24px);
+  height: auto;
+  max-height: calc(100vh - var(--layout-nav-height) - 48px);
   border-right: none;
   border-radius: 8px;
-  overflow: hidden;
 }
 .user-center-layout .side-content {
   min-width: 0;

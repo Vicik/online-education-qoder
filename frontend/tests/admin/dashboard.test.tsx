@@ -45,6 +45,17 @@ const TRENDS = {
   })),
 };
 
+// 已启用优惠券统计桩：启用态模板分页总数
+function mockEnabledCoupons() {
+  server.use(
+    http.get(/\/api\/v1\/admin\/coupons$/, () =>
+      HttpResponse.json(
+        envelope({ items: [], total: 9, page: 1, pageSize: 1 }),
+      ),
+    ),
+  );
+}
+
 // 趋势请求桩：默认成功
 function mockTrends() {
   server.use(
@@ -55,7 +66,11 @@ function mockTrends() {
 }
 
 describe('DashboardPage', () => {
-  it('展示接口返回的七张统计卡片与两张趋势图，收入分转元', async () => {
+  beforeEach(() => {
+    mockEnabledCoupons();
+  });
+
+  it('展示接口返回的八张统计卡片与两张趋势图，收入分转元', async () => {
     server.use(
       http.get(/\/api\/v1\/admin\/dashboard\/stats$/, () =>
         HttpResponse.json(envelope(STATS)),
@@ -72,7 +87,7 @@ describe('DashboardPage', () => {
       await screen.findByRole('heading', { name: '工作台' }),
     ).toBeInTheDocument();
 
-    // 七张卡片标题：今日三项置顶，其后进行中拼团与秒杀，无课程总数/订单总数
+    // 八张卡片标题：今日三项置顶，已启用优惠券位于用户总数之前
     const titles = [
       '今日已支付订单',
       '今日收入（元）',
@@ -80,6 +95,7 @@ describe('DashboardPage', () => {
       '进行中拼团',
       '进行中秒杀',
       '已发布课程',
+      '已启用优惠券',
       '用户总数',
     ];
     for (const title of titles) {
@@ -92,8 +108,8 @@ describe('DashboardPage', () => {
     expect(screen.queryByText('课程总数')).not.toBeInTheDocument();
     expect(screen.queryByText('订单总数')).not.toBeInTheDocument();
 
-    // 非收入项按整数展示
-    for (const value of ['11', '33', '55', '66', '77', '88']) {
+    // 非收入项按整数展示（含已启用优惠券总数）
+    for (const value of ['9', '11', '33', '55', '66', '77', '88']) {
       expect(await screen.findByText(value)).toBeInTheDocument();
     }
     // 收入由分转元并保留两位小数（antd 将数值拆分为整数与小数两段）
@@ -104,11 +120,18 @@ describe('DashboardPage', () => {
     // 加载完成后不再出现占位符
     expect(screen.queryByText('—')).not.toBeInTheDocument();
 
-    // 趋势图表：两张卡片各占一行，配置数据来自接口
+    // 趋势图表：柱状图在前、折线图在后，配置数据来自接口
     expect(await screen.findByText('近15天新增用户')).toBeInTheDocument();
     expect(
       await screen.findByText('近15天已支付订单量与金额'),
     ).toBeInTheDocument();
+    const chartTitles = Array.from(
+      document.querySelectorAll('.ant-card-head-title'),
+    ).map((node) => node.textContent);
+    expect(chartTitles).toEqual([
+      '近15天已支付订单量与金额',
+      '近15天新增用户',
+    ]);
 
     const userChart = await screen.findByRole('img', {
       name: '近15天新增用户折线图',
