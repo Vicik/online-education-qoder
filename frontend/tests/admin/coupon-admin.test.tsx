@@ -33,15 +33,16 @@ const enabledTemplate = {
   status: 'enabled',
 };
 
-// 已发布课程下拉桩（含一门售价为 0 的免费课程）
+// 已发布课程下拉桩（含两门售价为 0 的免费课程，其中一门可模拟历史已关联）
 const coursesHandler = http.get(/\/api\/v1\/admin\/courses$/, () =>
   HttpResponse.json(
     envelope({
       items: [
         { id: 2, name: 'TypeScript 系统入门', saleCents: 9900 },
         { id: 3, name: '免费体验课', saleCents: 0 },
+        { id: 4, name: '未关联免费课', saleCents: 0 },
       ],
-      total: 2,
+      total: 3,
       page: 1,
       pageSize: 100,
     }),
@@ -156,6 +157,7 @@ describe('CouponListPage', () => {
       fireEvent.mouseDown(screen.getByRole('combobox', { name: '适用课程' }));
       expect(await screen.findByTitle('TypeScript 系统入门')).toBeInTheDocument();
       expect(screen.queryByTitle('免费体验课')).not.toBeInTheDocument();
+      expect(screen.queryByTitle('未关联免费课')).not.toBeInTheDocument();
       fireEvent.click(screen.getByTitle('TypeScript 系统入门'));
 
       await clickButton('创建');
@@ -215,7 +217,10 @@ describe('CouponListPage', () => {
         coursesHandler,
         listHandler(),
         http.get(/\/api\/v1\/admin\/coupons\/9$/, () =>
-          HttpResponse.json(envelope(disabledTemplate)),
+          // 历史模板关联了一门免费课程（id=3），编辑态应保留其回显
+          HttpResponse.json(
+            envelope({ ...disabledTemplate, courseIds: [2, 3] }),
+          ),
         ),
       );
 
@@ -231,6 +236,12 @@ describe('CouponListPage', () => {
       await waitFor(() =>
         expect(screen.getByLabelText('券名称')).toHaveValue('满 100 减 20'),
       );
+      // 编辑态：已关联的免费课程保留回显，未关联的免费课程不出现在下拉中
+      fireEvent.mouseDown(screen.getByRole('combobox', { name: '适用课程' }));
+      await waitFor(() =>
+        expect(screen.getAllByTitle('免费体验课').length).toBeGreaterThan(0),
+      );
+      expect(screen.queryByTitle('未关联免费课')).not.toBeInTheDocument();
       expect(screen.getByLabelText('发放总量')).toHaveValue('100');
       // InputNumber 按 precision 格式化，接受 20 与 20.00 两种渲染
       expect(

@@ -87,10 +87,7 @@ export function CouponFormFields(props: {
         name="courseIds"
         rules={[{ required: true, message: '请选择适用课程' }]}
       >
-        <CourseMultiSelect
-          disabled={props.disabled}
-          excludeFree={isCreate}
-        />
+        <CourseMultiSelect disabled={props.disabled} />
       </Form.Item>
       {isCreate && (
         <Form.Item
