@@ -77,9 +77,14 @@ export function CourseMultiSelect(props: {
   value?: number[];
   onChange?: (value: number[]) => void;
   disabled?: boolean;
+  // 是否排除售价为 0 的免费课程（创建活动时启用）
+  excludeFree?: boolean;
 }) {
   // 下拉数据
-  const { options, loading } = usePublishedCourses();
+  const { options, loading } = usePublishedCourses(
+    false,
+    props.excludeFree,
+  );
   return (
     <Select
       aria-label="适用课程"

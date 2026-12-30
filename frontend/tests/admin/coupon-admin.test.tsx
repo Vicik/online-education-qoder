@@ -33,12 +33,15 @@ const enabledTemplate = {
   status: 'enabled',
 };
 
-// 已发布课程下拉桩
+// 已发布课程下拉桩（含一门售价为 0 的免费课程）
 const coursesHandler = http.get(/\/api\/v1\/admin\/courses$/, () =>
   HttpResponse.json(
     envelope({
-      items: [{ id: 2, name: 'TypeScript 系统入门' }],
-      total: 1,
+      items: [
+        { id: 2, name: 'TypeScript 系统入门', saleCents: 9900 },
+        { id: 3, name: '免费体验课', saleCents: 0 },
+      ],
+      total: 2,
       page: 1,
       pageSize: 100,
     }),
@@ -149,9 +152,11 @@ describe('CouponListPage', () => {
       typeDateTime('开始时间', '2026-11-20 08:00:00');
       typeDateTime('结束时间', '2026-12-20 08:00:00');
 
-      // 选择适用课程
+      // 选择适用课程：售价为 0 的免费课程不出现在下拉中
       fireEvent.mouseDown(screen.getByRole('combobox', { name: '适用课程' }));
-      fireEvent.click(await screen.findByTitle('TypeScript 系统入门'));
+      expect(await screen.findByTitle('TypeScript 系统入门')).toBeInTheDocument();
+      expect(screen.queryByTitle('免费体验课')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTitle('TypeScript 系统入门'));
 
       await clickButton('创建');
       await clickButton('确认创建');
