@@ -9,7 +9,11 @@ const COURSE_OPTION_PAGE_SIZE = 100;
 
 // 已发布课程下拉数据：活动与优惠券只能关联已发布课程
 // withoutActivePromotion 为 true 时排除当前已有未开始/进行中活动的课程
-export function usePublishedCourses(withoutActivePromotion = false) {
+// excludeFree 为 true 时排除售价为 0 的免费课程（免费课程不参与营销活动）
+export function usePublishedCourses(
+  withoutActivePromotion = false,
+  excludeFree = false,
+) {
   // 已发布课程查询（复用管理端课程 API）
   const query = useQuery({
     queryKey: queryKeys.adminCourses(
@@ -25,13 +29,16 @@ export function usePublishedCourses(withoutActivePromotion = false) {
         withoutActivePromotion,
       ),
   });
-  // 下拉选项：课程 id 作值，课程名作标签
-  const options = (query.data?.items ?? []).map(
-    (course: AdminCourseListItem) => ({
+  // 下拉选项：课程 id 作值，课程名作标签；按需排除免费课程
+  const options = (query.data?.items ?? [])
+    .filter(
+      (course: AdminCourseListItem) =>
+        !excludeFree || course.saleCents !== 0,
+    )
+    .map((course: AdminCourseListItem) => ({
       value: course.id,
       label: course.name,
-    }),
-  );
+    }));
   return { options, loading: query.isLoading };
 }
 
@@ -42,10 +49,13 @@ export function CourseSelect(props: {
   disabled?: boolean;
   // 是否排除已有活动的课程（创建活动时启用）
   withoutActivePromotion?: boolean;
+  // 是否排除售价为 0 的免费课程（创建活动时启用）
+  excludeFree?: boolean;
 }) {
   // 下拉数据
   const { options, loading } = usePublishedCourses(
     props.withoutActivePromotion,
+    props.excludeFree,
   );
   return (
     <Select

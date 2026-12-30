@@ -162,6 +162,7 @@ export function FlashSaleFormDrawer(props: {
           <CourseSelect
             disabled={isEdit}
             withoutActivePromotion={!isEdit}
+            excludeFree={!isEdit}
           />
         </Form.Item>
         <Form.Item

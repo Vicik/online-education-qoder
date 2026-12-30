@@ -117,8 +117,12 @@ describe('FlashSaleListPage', () => {
           courseUrls.push(request.url);
           return HttpResponse.json(
             envelope({
-              items: [{ id: 2, name: 'TypeScript 系统入门' }],
-              total: 1,
+              // 含一门售价为 0 的免费课程，创建活动下拉应排除
+              items: [
+                { id: 2, name: 'TypeScript 系统入门', saleCents: 9900 },
+                { id: 3, name: '免费体验课', saleCents: 0 },
+              ],
+              total: 2,
               page: 1,
               pageSize: 100,
             }),
@@ -143,7 +147,10 @@ describe('FlashSaleListPage', () => {
         decodeURIComponent(courseUrls[0] ?? ''),
       ).toContain('withoutActivePromotion=true');
       fireEvent.mouseDown(screen.getByRole('combobox', { name: '关联课程' }));
-      fireEvent.click(await screen.findByTitle('TypeScript 系统入门'));
+      expect(await screen.findByTitle('TypeScript 系统入门')).toBeInTheDocument();
+      // 售价为 0 的免费课程不出现在创建下拉中
+      expect(screen.queryByTitle('免费体验课')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTitle('TypeScript 系统入门'));
       fireEvent.change(screen.getByLabelText('活动名称'), {
         target: { value: '双十一秒杀' },
       });
